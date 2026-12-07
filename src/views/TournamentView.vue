@@ -232,6 +232,54 @@
     </template>
     <br />
 
+    <template v-if="shownPlayerStats.length">
+      <h3>Statistics</h3>
+      <table style="width: 100%; text-align: center">
+        <thead>
+          <tr>
+            <th style="text-align: left">Player</th>
+            <th>Avg</th>
+            <th>Best</th>
+            <th>{{ HIGH_VISIT_MIN }}+</th>
+            <th>Short</th>
+            <th>Checkouts</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="stats in shownPlayerStats"
+            :key="stats.id"
+            :style="{
+              fontWeight:
+                stats.id == usersStore.getCurrentUser?.id ? 'bold' : 'normal',
+            }"
+          >
+            <td style="text-align: left">
+              {{ stringMaxLength(usersStore.getName(stats.id), 14) }}
+            </td>
+            <td>{{ stats.average.toFixed(1) }}</td>
+            <td>{{ stats.highestVisit }}</td>
+            <td>{{ stats.highVisits }}</td>
+            <td>{{ stats.shortLegs }}</td>
+            <td>
+              {{
+                stats.highCheckouts.length
+                  ? stats.highCheckouts.join(', ')
+                  : '-'
+              }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p style="font-size: 0.8em">
+        Avg: three-dart average. Best: highest score in one visit.
+        {{ HIGH_VISIT_MIN }}+: visits of {{ HIGH_VISIT_MIN }} or more. Short:
+        legs won in {{ SHORT_LEG_MAX_DARTS }} darts or fewer. Checkouts:
+        finishes of {{ HIGH_CHECKOUT_MIN }} or more. Busted visits do not count.
+      </p>
+    </template>
+    <br />
+
     <template v-if="tournament.userId == usersStore.getCurrentUser?.id">
       <button @click="onDeleteTournament">Delete tournament</button>
     </template>
@@ -254,6 +302,14 @@ import { UserCurrentInfo } from '@/components/PlayerSelection.vue'
 import Prompt from '@/components/Prompt.vue'
 import TournamentPlayerSelection from '@/components/TournamentPlayerSelection.vue'
 import { stringMaxLength } from '@/functions/string'
+import {
+  getPlayerStats,
+  HIGH_CHECKOUT_MIN,
+  HIGH_VISIT_MIN,
+  PlayerStats,
+  SHORT_LEG_MAX_DARTS,
+  StatsLeg,
+} from '@/functions/tournamentStats'
 import {
   EliminationState,
   Fixture,
@@ -304,6 +360,13 @@ const roundRobinState = ref<GroupedRoundRobinState>({
   groups: [],
   finished: false,
 })
+// Statistics per player, from the legs of the tournament. Only x01.
+const playerStats = ref<PlayerStats[]>([])
+const shownPlayerStats = computed(() =>
+  playerStats.value
+    .filter((stats) => stats.legs > 0)
+    .toSorted((a, b) => b.average - a.average)
+)
 const tournamentGames = ref<
   {
     tournamentId: string | null
@@ -362,6 +425,22 @@ const refreshTournamentState = async () => {
     .select('tournamentId, result, createdAt, players')
     .eq('tournamentId', t.id)
   tournamentGames.value = gamesResponse.data ?? []
+
+  if (t.gameType == 'x01') {
+    // All legs of all games in this tournament, one row per player and game.
+    const legsResponse = await supabase
+      .from('legs')
+      .select(
+        'userId, finish, type, typeAttributes, visits, games!inner(tournamentId)'
+      )
+      .eq('games.tournamentId', t.id)
+    playerStats.value = getPlayerStats(
+      t.players,
+      (legsResponse.data ?? []) as unknown as StatsLeg[]
+    )
+  } else {
+    playerStats.value = []
+  }
 
   if (isRoundRobin.value) {
     roundRobinState.value = getGroupedRoundRobinState(
