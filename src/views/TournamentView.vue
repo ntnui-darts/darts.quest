@@ -233,50 +233,90 @@
     <br />
 
     <template v-if="shownPlayerStats.length">
-      <h3>Statistics</h3>
-      <table style="width: 100%; text-align: center">
-        <thead>
-          <tr>
-            <th style="text-align: left">Player</th>
-            <th>Avg</th>
-            <th>Best</th>
-            <th>{{ HIGH_VISIT_MIN }}+</th>
-            <th>Short</th>
-            <th>Checkouts</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="stats in shownPlayerStats"
-            :key="stats.id"
-            :style="{
-              fontWeight:
-                stats.id == usersStore.getCurrentUser?.id ? 'bold' : 'normal',
-            }"
-          >
-            <td style="text-align: left">
-              {{ stringMaxLength(usersStore.getName(stats.id), 14) }}
-            </td>
-            <td>{{ stats.average.toFixed(1) }}</td>
-            <td>{{ stats.highestVisit }}</td>
-            <td>{{ stats.highVisits }}</td>
-            <td>{{ stats.shortLegs }}</td>
-            <td>
-              {{
-                stats.highCheckouts.length
-                  ? stats.highCheckouts.join(', ')
-                  : '-'
-              }}
-            </td>
-          </tr>
-        </tbody>
-      </table>
-      <p style="font-size: 0.8em">
-        Avg: three-dart average. Best: highest score in one visit.
-        {{ HIGH_VISIT_MIN }}+: visits of {{ HIGH_VISIT_MIN }} or more. Short:
-        legs won in {{ SHORT_LEG_MAX_DARTS }} darts or fewer. Checkouts:
-        finishes of {{ HIGH_CHECKOUT_MIN }} or more. Busted visits do not count.
-      </p>
+      <div ref="statsDiv" style="padding: 8px">
+        <h3>Statistics: {{ tournament.name }}</h3>
+
+        <table style="width: 100%; text-align: center; table-layout: fixed">
+          <thead>
+            <tr>
+              <th style="width: 36%; text-align: left">Player</th>
+              <th>Avg</th>
+              <th>Best</th>
+              <th>{{ HIGH_VISIT_MIN }}+</th>
+              <th>{{ HIGHER_VISIT_MIN }}+</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="stats in shownPlayerStats"
+              :key="stats.id"
+              :style="{
+                fontWeight:
+                  stats.id == usersStore.getCurrentUser?.id ? 'bold' : 'normal',
+              }"
+            >
+              <td style="text-align: left">
+                {{ stringMaxLength(usersStore.getName(stats.id), 14) }}
+              </td>
+              <td>{{ stats.average.toFixed(1) }}</td>
+              <td>{{ stats.highestVisit }}</td>
+              <td>{{ stats.highVisits }}</td>
+              <td>{{ stats.higherVisits }}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <br />
+        <table style="width: 100%; text-align: center; table-layout: fixed">
+          <thead>
+            <tr>
+              <th style="width: 36%; text-align: left">Player</th>
+              <th>
+                Fast legs<br /><small
+                  >{{ FAST_LEG_MAX_DARTS }} darts or less</small
+                >
+              </th>
+              <th>
+                Checkouts<br /><small>{{ HIGH_CHECKOUT_MIN }}+</small>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="stats in shownPlayerStats"
+              :key="stats.id"
+              :style="{
+                fontWeight:
+                  stats.id == usersStore.getCurrentUser?.id ? 'bold' : 'normal',
+              }"
+            >
+              <td style="text-align: left">
+                {{ stringMaxLength(usersStore.getName(stats.id), 14) }}
+              </td>
+              <td>
+                {{ stats.fastLegs.length ? stats.fastLegs.join(', ') : '-' }}
+              </td>
+              <td>
+                {{
+                  stats.highCheckouts.length
+                    ? stats.highCheckouts.join(', ')
+                    : '-'
+                }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p style="font-size: 0.8em">
+          Avg: three-dart average. Best: highest score in one visit.
+          {{ HIGH_VISIT_MIN }}+ and {{ HIGHER_VISIT_MIN }}+: number of visits
+          that scored that much or more, so a visit of {{ HIGHER_VISIT_MIN }}
+          counts in both. Fast legs: the darts used in each leg won in
+          {{ FAST_LEG_MAX_DARTS }} darts or less. Checkouts: finishes of
+          {{ HIGH_CHECKOUT_MIN }} or more. Busted visits do not count.
+        </p>
+      </div>
+      <button @click="onDownloadStats">Export statistics as image</button>
     </template>
     <br />
 
@@ -303,11 +343,12 @@ import Prompt from '@/components/Prompt.vue'
 import TournamentPlayerSelection from '@/components/TournamentPlayerSelection.vue'
 import { stringMaxLength } from '@/functions/string'
 import {
+  FAST_LEG_MAX_DARTS,
   getPlayerStats,
   HIGH_CHECKOUT_MIN,
   HIGH_VISIT_MIN,
+  HIGHER_VISIT_MIN,
   PlayerStats,
-  SHORT_LEG_MAX_DARTS,
   StatsLeg,
 } from '@/functions/tournamentStats'
 import {
@@ -378,6 +419,7 @@ const tournamentGames = ref<
 
 const tournamentBracketDiv = ref<HTMLDivElement | null>(null)
 const roundRobinDiv = ref<HTMLDivElement | null>(null)
+const statsDiv = ref<HTMLDivElement | null>(null)
 
 onMounted(async () => {
   if (!tournament.value) {
@@ -581,15 +623,26 @@ const onDeleteTournament = async () => {
   )
 }
 
-const downloadImage = (dataUrl: string) => {
+const downloadImage = (dataUrl: string, name = tournament.value?.name) => {
   // download on click
   const link = document.createElement('a')
   link.hidden = true
-  link.download = `${tournament.value?.name}.png`
+  link.download = `${name}.png`
   link.href = dataUrl
   document.body.appendChild(link)
   link.click()
   document.body.removeChild(link)
+}
+
+const onDownloadStats = () => {
+  // The statistics are plain tables, so no sizing is needed. The legend is
+  // inside the block, so it is part of the image.
+  if (!statsDiv.value) return
+  htmlToPng(statsDiv.value, {
+    backgroundColor: '#242424', // var(--c-background)
+  }).then((dataUrl) =>
+    downloadImage(dataUrl, `${tournament.value?.name} statistics`)
+  )
 }
 
 const onDownloadBracket = () => {
