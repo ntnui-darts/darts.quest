@@ -32,24 +32,21 @@
     <p v-if="!shownTournaments.length">No tournaments in this period.</p>
     <template v-else>
       <h3>Progress</h3>
-      <table>
-        <thead>
-          <th>Played</th>
-          <th>Won</th>
-          <th>Final</th>
-          <th>Semi-final</th>
-          <th>Quarter-final</th>
-        </thead>
-        <tbody>
-          <tr>
-            <td>{{ stageCounts.tournaments }}</td>
-            <td>{{ stageCounts.winner }}</td>
-            <td>{{ stageCounts.final }}</td>
-            <td>{{ stageCounts.semiFinal }}</td>
-            <td>{{ stageCounts.quarterFinal }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <div
+        style="
+          display: grid;
+          grid-template-columns: repeat(5, 1fr);
+          gap: 8px;
+          text-align: center;
+        "
+      >
+        <div v-for="stat in stageStats" :key="stat.label">
+          <div style="font-size: 1.8em; font-weight: 700; line-height: 1.2">
+            {{ stat.value }}
+          </div>
+          <div style="font-size: 0.8em; opacity: 0.7">{{ stat.label }}</div>
+        </div>
+      </div>
       <p style="font-size: 0.85em; opacity: 0.7">
         The number of times you have won a tournament, or got to that stage or
         further. A round robin counts as a win when you finished first. The
@@ -348,6 +345,14 @@ const stageCounts = computed(() =>
     })
   )
 )
+
+const stageStats = computed(() => [
+  { label: 'Played', value: stageCounts.value.tournaments },
+  { label: 'Won', value: stageCounts.value.winner },
+  { label: 'Finals', value: stageCounts.value.final },
+  { label: 'Semis', value: stageCounts.value.semiFinal },
+  { label: 'Quarters', value: stageCounts.value.quarterFinal },
+])
 
 const tournamentMetrics: {
   title: string
