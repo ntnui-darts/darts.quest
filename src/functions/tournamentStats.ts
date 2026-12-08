@@ -1,14 +1,21 @@
+import {
+  FAST_LEG_MAX_DARTS,
+  HIGH_CHECKOUT_MIN,
+  HIGH_VISIT_MIN,
+  HIGHER_VISIT_MIN,
+} from '@/functions/statsConstants'
 import { GameType } from '@/games/games'
 import { getX01LegScore, getX01VisitScore } from '@/games/x01'
 import { isSegment, Visit } from '@/types/game'
 
-// A finished leg with this many darts or fewer counts as a short leg.
-export const SHORT_LEG_MAX_DARTS = 24
-// A finished leg that was won with a final visit of at least this much counts
-// as a high checkout.
-export const HIGH_CHECKOUT_MIN = 100
-// A visit that scores at least this much counts as a high visit.
-export const HIGH_VISIT_MIN = 100
+// The limits live in their own file, and are exported from here as well so that
+// everything about the statistics can be imported from one place.
+export {
+  FAST_LEG_MAX_DARTS,
+  HIGH_CHECKOUT_MIN,
+  HIGH_VISIT_MIN,
+  HIGHER_VISIT_MIN,
+}
 
 // The part of a row from the `legs` table that the statistics need.
 export type StatsLeg = {
@@ -25,14 +32,17 @@ export type PlayerStats = {
   legs: number
   // Three-dart average over all legs, weighted by the number of darts.
   average: number
-  // Won legs finished in SHORT_LEG_MAX_DARTS darts or fewer.
-  shortLegs: number
+  // Darts thrown in each won leg of FAST_LEG_MAX_DARTS darts or fewer, fewest
+  // first. Two legs of 21 and one of 24 give [21, 21, 24].
+  fastLegs: number[]
   // Checkouts of HIGH_CHECKOUT_MIN or more, highest first.
   highCheckouts: number[]
   // Highest score in a single visit. Busted visits do not score.
   highestVisit: number
   // Number of visits that scored HIGH_VISIT_MIN or more.
   highVisits: number
+  // Number of visits that scored HIGHER_VISIT_MIN or more.
+  higherVisits: number
 }
 
 export const countDarts = (visits: Visit[]) =>
@@ -66,9 +76,10 @@ export const getPlayerStats = (
 
     let points = 0
     let darts = 0
-    let shortLegs = 0
     let highestVisit = 0
     let highVisits = 0
+    let higherVisits = 0
+    const fastLegs: number[] = []
     const highCheckouts: number[] = []
 
     for (const leg of playerLegs) {
@@ -82,11 +93,16 @@ export const getPlayerStats = (
       highVisits += visitScores.filter(
         (score) => score >= HIGH_VISIT_MIN
       ).length
+      higherVisits += visitScores.filter(
+        (score) => score >= HIGHER_VISIT_MIN
+      ).length
 
       const lastVisit = leg.visits.at(-1)
       if (!leg.finish || !lastVisit) continue
 
-      if (legDarts > 0 && legDarts <= SHORT_LEG_MAX_DARTS) shortLegs += 1
+      if (legDarts > 0 && legDarts <= FAST_LEG_MAX_DARTS) {
+        fastLegs.push(legDarts)
+      }
 
       // The last visit of a won leg is the checkout.
       const checkout = getX01VisitScore(lastVisit)
@@ -97,10 +113,11 @@ export const getPlayerStats = (
       id,
       legs: playerLegs.length,
       average: darts > 0 ? (points * 3) / darts : 0,
-      shortLegs,
+      fastLegs: fastLegs.toSorted((a, b) => a - b),
       highCheckouts: highCheckouts.toSorted((a, b) => b - a),
       highestVisit,
       highVisits,
+      higherVisits,
     }
   })
 }
