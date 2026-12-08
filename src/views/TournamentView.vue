@@ -39,7 +39,6 @@
     <div
       v-if="!isRoundRobin"
       id="tournament-bracket"
-      ref="tournamentBracketDiv"
       style="
         display: flex;
         flex-direction: row;
@@ -103,7 +102,7 @@
         </div>
       </template>
     </div>
-    <div v-else id="round-robin" ref="roundRobinDiv" style="padding: 2px">
+    <div v-else id="round-robin" style="padding: 2px">
       <template v-for="(group, g) in roundRobinState.groups" :key="g">
         <h2 v-if="isGrouped">{{ groupLabel(g) }}</h2>
         <h3>Standings</h3>
@@ -228,12 +227,11 @@
         </div>
         <br />
       </template>
-      <button @click="onDownloadBracket">Export as image</button>
     </template>
     <br />
 
     <template v-if="shownPlayerStats.length">
-      <div ref="statsDiv" style="padding: 8px">
+      <div style="padding: 8px">
         <h3>Statistics: {{ tournament.name }}</h3>
 
         <table style="width: 100%; text-align: center; table-layout: fixed">
@@ -316,8 +314,17 @@
           {{ HIGH_CHECKOUT_MIN }} or more. Busted visits do not count.
         </p>
       </div>
-      <button @click="onDownloadStats">Export statistics as image</button>
     </template>
+    <br />
+
+    <button :disabled="exporting" @click="onExportInstagram">
+      {{ exporting ? 'Making images...' : 'Export for Instagram' }}
+    </button>
+    <p style="font-size: 0.8em; opacity: 0.7">
+      Makes images of 1080×1350 pixels (4:5) with the results{{
+        shownPlayerStats.length ? ' and the statistics' : ''
+      }}, to post as a carousel.
+    </p>
     <br />
 
     <template v-if="tournament.userId == usersStore.getCurrentUser?.id">
@@ -342,6 +349,12 @@ import { UserCurrentInfo } from '@/components/PlayerSelection.vue'
 import Prompt from '@/components/Prompt.vue'
 import TournamentPlayerSelection from '@/components/TournamentPlayerSelection.vue'
 import { stringMaxLength } from '@/functions/string'
+import {
+  buildTournamentPosters,
+  POSTER_HEIGHT,
+  POSTER_WIDTH,
+  PosterInfo,
+} from '@/functions/tournamentPoster'
 import {
   FAST_LEG_MAX_DARTS,
   getPlayerStats,
@@ -417,9 +430,7 @@ const tournamentGames = ref<
   }[]
 >([])
 
-const tournamentBracketDiv = ref<HTMLDivElement | null>(null)
-const roundRobinDiv = ref<HTMLDivElement | null>(null)
-const statsDiv = ref<HTMLDivElement | null>(null)
+const exporting = ref(false)
 
 onMounted(async () => {
   if (!tournament.value) {
@@ -623,7 +634,7 @@ const onDeleteTournament = async () => {
   )
 }
 
-const downloadImage = (dataUrl: string, name = tournament.value?.name) => {
+const downloadImage = (dataUrl: string, name: string) => {
   // download on click
   const link = document.createElement('a')
   link.hidden = true
@@ -634,46 +645,72 @@ const downloadImage = (dataUrl: string, name = tournament.value?.name) => {
   document.body.removeChild(link)
 }
 
-const onDownloadStats = () => {
-  // The statistics are plain tables, so no sizing is needed. The legend is
-  // inside the block, so it is part of the image.
-  if (!statsDiv.value) return
-  htmlToPng(statsDiv.value, {
-    backgroundColor: '#242424', // var(--c-background)
-  }).then((dataUrl) =>
-    downloadImage(dataUrl, `${tournament.value?.name} statistics`)
-  )
+// Draws a poster (see tournamentPoster.ts) off screen and turns it into a png
+// of exactly POSTER_WIDTH x POSTER_HEIGHT pixels.
+const renderPoster = async (html: string) => {
+  const host = document.createElement('div')
+  host.style.cssText = 'position:fixed;left:-10000px;top:0;pointer-events:none'
+  host.innerHTML = html
+  document.body.appendChild(host)
+  try {
+    const poster = host.firstElementChild as HTMLElement
+    return await htmlToPng(poster, {
+      width: POSTER_WIDTH,
+      height: POSTER_HEIGHT,
+      pixelRatio: 1,
+      backgroundColor: '#242424', // var(--c-background)
+    })
+  } finally {
+    document.body.removeChild(host)
+  }
 }
 
-const onDownloadBracket = () => {
-  if (isRoundRobin.value) {
-    // Standings and fixtures are plain blocks, no column math needed.
-    if (!roundRobinDiv.value) return
-    htmlToPng(roundRobinDiv.value, {
-      backgroundColor: '#242424', // var(--c-background)
-    }).then(downloadImage)
-    return
+// One image with the results and, when there are statistics, a second one with
+// those, so that they can be posted together as a carousel.
+const onExportInstagram = async () => {
+  const t = tournament.value
+  if (!t || exporting.value) return
+  exporting.value = true
+  try {
+    const name = t.name || 'tournament'
+    const info: PosterInfo = {
+      title: name,
+      subtitle: `${typeLabel.value} · ${t.players.length} players`,
+      name: (id) => usersStore.getName(id),
+    }
+    const pictures = buildTournamentPosters(
+      info,
+      isRoundRobin.value
+        ? {
+            kind: 'round-robin',
+            groups: roundRobinState.value.groups,
+            firstSets: t.setsPerMatchArray?.at(0),
+          }
+        : {
+            kind: 'elimination',
+            grid: tournamentState.value.grid,
+            setsPerMatchArray: t.setsPerMatchArray,
+          },
+      shownPlayerStats.value
+    )
+    for (const [i, html] of pictures.entries()) {
+      downloadImage(
+        await renderPoster(html),
+        `${name} ${i + 1} of ${pictures.length}`
+      )
+    }
+  } catch (error) {
+    console.error(error)
+    useModalStore().push(
+      Prompt,
+      {
+        text: 'Could not make the images.',
+        buttons: [{ text: 'Ok', onClick: () => useModalStore().pop() }],
+      },
+      {}
+    )
+  } finally {
+    exporting.value = false
   }
-
-  const divElement = tournamentBracketDiv.value
-  if (!divElement) return
-
-  // get font size to convert em to pixels
-  // (flex gap between columns is specified in em)
-  const fontSize = parseFloat(
-    window
-      .getComputedStyle(divElement.parentElement as HTMLElement, null)
-      .getPropertyValue('font-size')
-  )
-  const numRounds = tournamentState.value.grid.length
-  const columnWidth = divElement.children[0].getBoundingClientRect().width
-  const imageWidth = Math.ceil(numRounds * columnWidth + numRounds * fontSize)
-  htmlToPng(divElement, {
-    backgroundColor: '#242424', // var(--c-background)
-    width: imageWidth,
-    style: {
-      justifyContent: 'space-evenly',
-    },
-  }).then(downloadImage)
 }
 </script>

@@ -1,15 +1,21 @@
+import {
+  FAST_LEG_MAX_DARTS,
+  HIGH_CHECKOUT_MIN,
+  HIGH_VISIT_MIN,
+  HIGHER_VISIT_MIN,
+} from '@/functions/statsConstants'
 import { GameType } from '@/games/games'
 import { getX01LegScore, getX01VisitScore } from '@/games/x01'
 import { isSegment, Visit } from '@/types/game'
 
-// A won leg with this many darts or fewer counts as a fast leg.
-export const FAST_LEG_MAX_DARTS = 24
-// A leg won with a final visit of at least this much counts as a high checkout.
-export const HIGH_CHECKOUT_MIN = 100
-// Visits that score at least this much are counted. A visit of 140 or more is
-// counted in both groups.
-export const HIGH_VISIT_MIN = 100
-export const HIGHER_VISIT_MIN = 140
+// The limits live in their own file, and are exported from here as well so that
+// everything about the statistics can be imported from one place.
+export {
+  FAST_LEG_MAX_DARTS,
+  HIGH_CHECKOUT_MIN,
+  HIGH_VISIT_MIN,
+  HIGHER_VISIT_MIN,
+}
 
 // The part of a row from the `legs` table that the statistics need.
 export type StatsLeg = {
