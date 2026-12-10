@@ -5,6 +5,7 @@ import {
   getChampions,
   getHallOfFame,
   getPlacements,
+  HistoricResult,
   periodContains,
   periodLabel,
   TournamentLike,
@@ -183,7 +184,7 @@ test('champions, newest first, and the years with data', () => {
   expect(availableYears(list)).toEqual([2026])
 })
 
-const history = [
+const history: HistoricResult[] = [
   {
     date: '2026-11-23',
     stage: 'a',
@@ -194,7 +195,7 @@ const history = [
   { date: '2026-11-24', stage: 'b', winner: 'Bob' },
   // No winner known, the others still get their points.
   { date: '2026-11-16', stage: 'a', finalists: ['Bob'], semis: ['Cy'] },
-] as const
+]
 
 test('older results count with the same points', () => {
   const table = getHallOfFame([], new Map(), { part: 'autumn', year: 2026 }, [
