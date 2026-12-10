@@ -31,6 +31,21 @@
       match is first to {{ tournament.setsPerMatchArray?.at(0) ?? 1 }} set(s),
       first to {{ tournament.legsPerSetArray?.at(0) ?? 1 }} leg(s) per set.
     </div>
+    <div v-if="canEditStage" style="margin-top: 1em">
+      <label>Stage (used by the hall of fame)</label>
+      <div class="row">
+        <button
+          v-for="option in stageButtons"
+          :key="option.label"
+          style="flex: 1"
+          :class="{ primary: currentStage == option.stage }"
+          @click="onSetStage(option.stage)"
+        >
+          {{ option.label }}
+        </button>
+      </div>
+      <p v-if="stageError" style="color: var(--c-red)">{{ stageError }}</p>
+    </div>
     <button
       v-if="isRoundRobin && roundRobinState.finished"
       class="primary"
@@ -383,6 +398,12 @@ import {
   parseTournamentType,
   SideState,
 } from '@/functions/tournament'
+import {
+  parseStage,
+  STAGE_PREFIX,
+  TournamentStage,
+  withStage,
+} from '@/functions/tournamentName'
 import { GameTypeNames } from '@/games/games'
 import { router } from '@/router'
 import { useGameSelectionStore } from '@/stores/gameSelection'
@@ -415,6 +436,43 @@ const typeLabel = computed(() => {
     'round-robin': 'Round robin',
   }[tournamentType.value]
 })
+
+// The stage is part of the name, see tournamentName.ts. The database decides
+// who may change it, and the answer is checked below.
+const stageButtons: { label: string; stage: TournamentStage | undefined }[] = [
+  { label: STAGE_PREFIX.group, stage: 'group' },
+  { label: STAGE_PREFIX.a, stage: 'a' },
+  { label: STAGE_PREFIX.b, stage: 'b' },
+  { label: 'None', stage: undefined },
+]
+const currentStage = computed(() => parseStage(tournament.value?.name))
+const canEditStage = computed(
+  () => !!tournament.value && !!usersStore.getCurrentUser
+)
+const stageError = ref('')
+
+const onSetStage = async (stage: TournamentStage | undefined) => {
+  const t = tournament.value
+  if (!t || stage == currentStage.value) return
+  stageError.value = ''
+
+  const name = withStage(t.name, stage, new Date(t.createdAt))
+  // select() makes the answer list the changed rows, so a change that is not
+  // allowed shows up as an empty list instead of looking like it worked.
+  const response = await supabase
+    .from('tournaments')
+    .update({ name })
+    .eq('id', t.id)
+    .select('id')
+  if (response.error || !response.data?.length) {
+    stageError.value =
+      'The name could not be changed. The database did not allow it.'
+    return
+  }
+  t.name = name
+  const listed = tournamentStore.tournaments.find((x) => x.id == t.id)
+  if (listed) listed.name = name
+}
 
 // Only one of these is used, depending on the type of the tournament.
 const tournamentState = ref<EliminationState>({ grid: [], matches: [] })

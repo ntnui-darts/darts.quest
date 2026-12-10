@@ -43,3 +43,25 @@ export const parseStage = (
   if (match[2]) return match[2].toLowerCase() == 'a' ? 'a' : 'b'
   return 'group'
 }
+
+// The name without its stage prefix and the separator after it.
+export const stripStage = (name: string | null | undefined) =>
+  (name ?? '')
+    .replace(/^\s*(gruppespill|[ab][\s-]?turnering)[\s:,-]*/i, '')
+    .trim()
+
+// Gives a tournament another stage by changing the start of its name. The rest
+// of the name is kept, so "A-turnering Treningsturnering" is possible. A name
+// with nothing left gets the date of the tournament instead. No stage removes
+// the prefix.
+export const withStage = (
+  name: string | null | undefined,
+  stage: TournamentStage | undefined,
+  date: Date
+) => {
+  const rest = stripStage(name)
+  if (!stage) return rest || 'Tournament'
+  return rest
+    ? `${STAGE_PREFIX[stage]} ${rest}`
+    : suggestTournamentName(stage, date)
+}

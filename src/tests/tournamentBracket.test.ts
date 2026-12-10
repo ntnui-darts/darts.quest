@@ -15,6 +15,7 @@ import {
   formatNorwegianDate,
   parseStage,
   suggestTournamentName,
+  withStage,
 } from '@/functions/tournamentName'
 import { expect, test } from 'vitest'
 
@@ -244,4 +245,27 @@ test('suggested names', () => {
   expect(suggestTournamentName('group', new Date(2026, 10, 23))).toBe(
     'Gruppespill 23. november 2026'
   )
+})
+
+test('changing the stage of a tournament name', () => {
+  const date = new Date(2026, 2, 5)
+  expect(withStage('Treningsturnering', 'a', date)).toBe(
+    'A-turnering Treningsturnering'
+  )
+  expect(withStage('A-turnering 23. november 2026', 'b', date)).toBe(
+    'B-turnering 23. november 2026'
+  )
+  expect(withStage('B-turnering 7.sep. 2026', undefined, date)).toBe(
+    '7.sep. 2026'
+  )
+  expect(withStage('Gruppespill', 'a', date)).toBe('A-turnering 5. mars 2026')
+  expect(withStage('a turnering: finale', 'group', date)).toBe(
+    'Gruppespill finale'
+  )
+  expect(withStage('A-turnering', undefined, date)).toBe('Tournament')
+  expect(withStage(null, 'b', date)).toBe('B-turnering 5. mars 2026')
+  expect(parseStage(withStage('Treningsturnering', 'b', date))).toBe('b')
+  expect(
+    parseStage(withStage('A-turnering x', undefined, date))
+  ).toBeUndefined()
 })
