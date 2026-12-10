@@ -9,7 +9,11 @@ import {
   parseTournamentType,
   TournamentGame,
 } from '@/functions/tournament'
-import { parseStage, TournamentStage } from '@/functions/tournamentName'
+import {
+  parseStage,
+  STAGE_PREFIX,
+  TournamentStage,
+} from '@/functions/tournamentName'
 
 export const POINTS_WIN = 3
 export const POINTS_FINAL = 2
@@ -134,6 +138,97 @@ export type Champion = {
   championId: string
 }
 
+// Results from before the app was used for tournaments, written down in
+// src/data/historicResults.ts. Players are written as names. Only A and B.
+export type HistoricResult = {
+  date: string // YYYY-MM-DD
+  stage: 'a' | 'b'
+  winner?: string
+  finalists?: string[]
+  semis?: string[]
+}
+
+// What the table is built from, for both kinds of tournaments.
+type Result = {
+  id: string
+  stage: 'a' | 'b'
+  date: Date
+  champion: string | undefined
+  finalists: string[]
+  semis: string[]
+  // Everyone who played. For a historic result: everyone who got a place.
+  players: string[]
+}
+
+const dayKey = (date: Date) =>
+  `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
+
+const parseDay = (value: string) => {
+  const [year, month, day] = value.split('-').map(Number)
+  return new Date(year, month - 1, day, 12)
+}
+
+const databaseResults = (
+  tournaments: TournamentLike[],
+  gamesByTournament: Map<string, TournamentGame[]>
+): Result[] =>
+  tournaments.flatMap((tournament) => {
+    const stage = parseStage(tournament.name)
+    if (stage != 'a' && stage != 'b') return []
+    const placements = getPlacements(
+      tournament,
+      gamesByTournament.get(tournament.id) ?? []
+    )
+    if (!placements) return []
+    return [
+      {
+        id: tournament.id,
+        stage,
+        date: new Date(tournament.createdAt),
+        champion: placements.champion,
+        finalists: placements.finalist ? [placements.finalist] : [],
+        semis: placements.semifinalists,
+        players: tournament.players,
+      },
+    ]
+  })
+
+// `resolve` turns a name from the file into the id used in the table.
+const historicResults = (
+  history: HistoricResult[],
+  resolve: (name: string) => string
+): Result[] =>
+  history.map((entry) => {
+    const champion = entry.winner ? resolve(entry.winner) : undefined
+    const finalists = (entry.finalists ?? []).map(resolve)
+    const semis = (entry.semis ?? []).map(resolve)
+    return {
+      id: `history:${entry.date}:${entry.stage}`,
+      stage: entry.stage,
+      date: parseDay(entry.date),
+      champion,
+      finalists,
+      semis,
+      players: [...(champion ? [champion] : []), ...finalists, ...semis],
+    }
+  })
+
+// A tournament that is in the database wins over the same day in the file, so
+// nothing counts twice.
+const allResults = (
+  tournaments: TournamentLike[],
+  gamesByTournament: Map<string, TournamentGame[]>,
+  history: HistoricResult[],
+  resolve: (name: string) => string
+): Result[] => {
+  const fromDatabase = databaseResults(tournaments, gamesByTournament)
+  const taken = new Set(fromDatabase.map((r) => `${r.stage}:${dayKey(r.date)}`))
+  const fromFile = historicResults(history, resolve).filter(
+    (r) => !taken.has(`${r.stage}:${dayKey(r.date)}`)
+  )
+  return [...fromDatabase, ...fromFile]
+}
+
 const emptyRow = (id: string): HallRow => ({
   id,
   points: 0,
@@ -159,11 +254,14 @@ export const groupGamesByTournament = <
 }
 
 // The table for one period. `gamesByTournament` has the legs of every
-// tournament.
+// tournament. `history` is the list of older results, with `resolve` giving
+// each name the id it should be counted under.
 export const getHallOfFame = (
   tournaments: TournamentLike[],
   gamesByTournament: Map<string, TournamentGame[]>,
-  period: Period
+  period: Period,
+  history: HistoricResult[] = [],
+  resolve: (name: string) => string = (name) => name
 ): HallRow[] => {
   const rows = new Map<string, HallRow>()
   const row = (id: string) => {
@@ -174,29 +272,28 @@ export const getHallOfFame = (
     return created
   }
 
-  for (const tournament of tournaments) {
-    const stage = parseStage(tournament.name)
-    const multiplier = stageMultiplier(stage)
-    if (multiplier == 0) continue
-    if (!periodContains(period, new Date(tournament.createdAt))) continue
+  for (const result of allResults(
+    tournaments,
+    gamesByTournament,
+    history,
+    resolve
+  )) {
+    if (!periodContains(period, result.date)) continue
+    const multiplier = stageMultiplier(result.stage)
 
-    const placements = getPlacements(
-      tournament,
-      gamesByTournament.get(tournament.id) ?? []
-    )
-    if (!placements) continue
+    for (const id of new Set(result.players)) row(id).tournaments += 1
 
-    for (const id of tournament.players) row(id).tournaments += 1
-
-    const winner = row(placements.champion)
-    winner.wins += 1
-    winner.points += POINTS_WIN * multiplier
-    if (placements.finalist) {
-      const finalist = row(placements.finalist)
+    if (result.champion) {
+      const winner = row(result.champion)
+      winner.wins += 1
+      winner.points += POINTS_WIN * multiplier
+    }
+    for (const id of result.finalists) {
+      const finalist = row(id)
       finalist.finals += 1
       finalist.points += POINTS_FINAL * multiplier
     }
-    for (const id of placements.semifinalists) {
+    for (const id of result.semis) {
       const semi = row(id)
       semi.semis += 1
       semi.points += POINTS_SEMI * multiplier
@@ -219,36 +316,44 @@ export const getHallOfFame = (
 // Everyone who won an A-turnering or B-turnering, newest first.
 export const getChampions = (
   tournaments: TournamentLike[],
-  gamesByTournament: Map<string, TournamentGame[]>
-): Champion[] =>
-  tournaments
-    .flatMap((tournament) => {
-      const stage = parseStage(tournament.name)
-      if (stage != 'a' && stage != 'b') return []
-      const placements = getPlacements(
-        tournament,
-        gamesByTournament.get(tournament.id) ?? []
-      )
-      if (!placements) return []
-      return [
-        {
-          tournamentId: tournament.id,
-          name: tournament.name ?? '',
-          date: tournament.createdAt,
-          stage,
-          championId: placements.champion,
-        },
-      ]
-    })
+  gamesByTournament: Map<string, TournamentGame[]>,
+  history: HistoricResult[] = [],
+  resolve: (name: string) => string = (name) => name
+): Champion[] => {
+  const nameOf = (result: Result) =>
+    tournaments.find((t) => t.id == result.id)?.name ??
+    `${STAGE_PREFIX[result.stage]} ${result.date.toLocaleDateString()}`
+  return allResults(tournaments, gamesByTournament, history, resolve)
+    .flatMap((result) =>
+      result.champion
+        ? [
+            {
+              tournamentId: result.id,
+              name: nameOf(result),
+              date: result.date.toISOString(),
+              stage: result.stage,
+              championId: result.champion,
+            },
+          ]
+        : []
+    )
     .toSorted((a, b) => b.date.localeCompare(a.date))
+}
 
 // Academic years that have at least one tournament, newest first.
-export const availableYears = (tournaments: TournamentLike[]): number[] => {
+export const availableYears = (
+  tournaments: TournamentLike[],
+  history: HistoricResult[] = []
+): number[] => {
   const years = new Set<number>()
-  for (const tournament of tournaments) {
-    if (stageMultiplier(parseStage(tournament.name)) == 0) continue
-    const year = academicYear(new Date(tournament.createdAt))
+  const add = (date: Date) => {
+    const year = academicYear(date)
     if (year !== undefined) years.add(year)
   }
+  for (const tournament of tournaments) {
+    if (stageMultiplier(parseStage(tournament.name)) == 0) continue
+    add(new Date(tournament.createdAt))
+  }
+  for (const entry of history) add(parseDay(entry.date))
   return [...years].toSorted((a, b) => b - a)
 }
