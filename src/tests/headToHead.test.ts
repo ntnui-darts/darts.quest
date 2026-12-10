@@ -1,6 +1,7 @@
 import {
   getHeadToHead,
   gamesBetween,
+  monthsAgo,
   H2HGame,
   typesBetween,
 } from '@/functions/headToHead'
@@ -94,4 +95,26 @@ test('tournament meetings, newest first', () => {
     ['t2', 1, 0],
     ['t1', 1, 2],
   ])
+})
+
+test('only the games from a time frame', () => {
+  const day = (iso: string, winner: string, loser: string): H2HGame => ({
+    ...game(winner, loser),
+    createdAt: new Date(iso).toISOString(),
+  })
+  const list = [
+    day('2026-01-10T12:00:00Z', 'a', 'b'),
+    day('2026-09-10T12:00:00Z', 'b', 'a'),
+    day('2026-11-05T12:00:00Z', 'b', 'a'),
+  ]
+  const now = new Date('2026-12-10T12:00:00Z')
+  const all = getHeadToHead(list, 'a', 'b')
+  expect([all.aWins, all.bWins]).toEqual([1, 2])
+  const half = getHeadToHead(list, 'a', 'b', undefined, monthsAgo(6, now))
+  expect([half.aWins, half.bWins]).toEqual([0, 2])
+  const year = getHeadToHead(list, 'a', 'b', undefined, monthsAgo(12, now))
+  expect(year.games.length).toBe(3)
+  const none = getHeadToHead(list, 'a', 'b', undefined, monthsAgo(1, now))
+  expect(none.games).toEqual([])
+  expect(none.streak).toBeUndefined()
 })
