@@ -1,4 +1,5 @@
 import type { GameType } from '@/games/games'
+import { chooseEloGame } from '@/functions/tournamentElo'
 import { supabase } from '@/supabase'
 import type { Game, GameState } from '@/types/game'
 import { Database } from '@/types/supabase'
@@ -32,6 +33,13 @@ export const useEloStore = defineStore('elo', {
       upsert: boolean,
       gameState?: GameState | null
     ) {
+      // In a tournament a match counts as one game, when its last leg is done.
+      const eloGame = await this.getEloGame(game)
+      if (!eloGame) {
+        return game.players.map((userId) => ({ userId, eloDelta: 0 }))
+      }
+      game = eloGame
+
       const eloPlayers: { id: string; elo: number }[] = []
 
       for (const id of game.players) {
@@ -77,6 +85,31 @@ export const useEloStore = defineStore('elo', {
         })
       }
       return eloDeltas
+    },
+
+    // The game that Elo is calculated from: the game itself, or for a game in a
+    // tournament the result of the match, or null while a match is going on.
+    async getEloGame(game: Game): Promise<Game | null> {
+      if (!game.tournamentId) return game
+      const [tournament, games] = await Promise.all([
+        supabase
+          .from('tournaments')
+          .select('*')
+          .eq('id', game.tournamentId)
+          .maybeSingle(),
+        supabase
+          .from('games')
+          .select('id, players, result, createdAt')
+          .eq('tournamentId', game.tournamentId),
+      ])
+      // Without the tournament, a game counts the way it always did.
+      if (!tournament.data || !games.data) return game
+      return chooseEloGame(
+        game,
+        (game as { createdAt?: string }).createdAt,
+        tournament.data,
+        games.data
+      )
     },
 
     async fetchElo(userId: string, gameType: GameType): Promise<number> {
