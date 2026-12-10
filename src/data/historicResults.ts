@@ -444,6 +444,7 @@ export const HISTORIC_RESULTS: HistoricResult[] = [
   {
     date: '2025-05-19',
     stage: 'a',
+    winner: 'Maximilian Lystad',
     finalists: ['Mikkel "Flexnes" Nes'],
     semis: ['Ottar Welde', 'Knut Erik Kolstad'],
   },
