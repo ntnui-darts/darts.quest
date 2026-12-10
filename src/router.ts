@@ -13,6 +13,7 @@ const SpectateView = () => import('@/views/SpectateView.vue')
 const TournamentLobbyView = () => import('@/views/TournamentLobbyView.vue')
 const TournamentCreateView = () => import('@/views/TournamentCreateView.vue')
 const TournamentView = () => import('@/views/TournamentView.vue')
+const HallOfFameView = () => import('@/views/HallOfFameView.vue')
 const TournamentBracketView = () => import('@/views/TournamentBracketView.vue')
 
 const routes: Readonly<RouteRecordRaw[]> = [
@@ -44,6 +45,11 @@ const routes: Readonly<RouteRecordRaw[]> = [
     path: '/tournament',
     name: 'tournament',
     component: TournamentView,
+  },
+  {
+    path: '/hall-of-fame',
+    name: 'hall-of-fame',
+    component: HallOfFameView,
   },
   {
     path: '/tournament-bracket',
