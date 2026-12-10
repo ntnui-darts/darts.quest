@@ -252,3 +252,17 @@ test('older results add years and winners', () => {
     getChampions([], new Map(), [...history]).map((c) => c.championId)
   ).toEqual(['Bob', 'Ann'])
 })
+
+test('A and B can be counted separately', () => {
+  const period = { part: 'all' } as const
+  const both = getHallOfFame([], new Map(), period, history)
+  const bob = both.find((r) => r.id == 'Bob')!
+  expect([bob.wins, bob.winsA, bob.winsB, bob.points]).toEqual([1, 0, 1, 5.5])
+
+  const onlyA = getHallOfFame([], new Map(), period, history, (n) => n, 'a')
+  expect(onlyA.find((r) => r.id == 'Bob')!.points).toBe(4)
+  expect(onlyA.find((r) => r.id == 'Ann')!.winsA).toBe(1)
+
+  const onlyB = getHallOfFame([], new Map(), period, history, (n) => n, 'b')
+  expect(onlyB.map((r) => [r.id, r.points, r.winsB])).toEqual([['Bob', 1.5, 1]])
+})

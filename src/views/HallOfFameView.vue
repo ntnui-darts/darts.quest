@@ -32,6 +32,17 @@
       {{ y }}/{{ String((y + 1) % 100).padStart(2, '0') }}
     </button>
   </div>
+  <div class="row">
+    <button
+      v-for="option in stageOptions"
+      :key="option.label"
+      style="flex: 1"
+      :class="{ primary: stage == option.stage }"
+      @click="stage = option.stage"
+    >
+      {{ option.label }}
+    </button>
+  </div>
   <h3>{{ periodLabel(period) }}</h3>
 
   <p v-if="loaded && table.length == 0">
@@ -43,7 +54,11 @@
         <th>#</th>
         <th style="text-align: left">Player</th>
         <th>Pts</th>
-        <th title="Wins">W</th>
+        <template v-if="stage === undefined">
+          <th title="Wins in A-turnering">W A</th>
+          <th title="Wins in B-turnering">W B</th>
+        </template>
+        <th v-else title="Wins">W</th>
         <th title="Finals">F</th>
         <th title="Semi-finals">SF</th>
         <th title="Tournaments">T</th>
@@ -63,7 +78,11 @@
           {{ stringMaxLength(displayName(row.id), 16) }}
         </td>
         <td>{{ row.points }}</td>
-        <td>{{ row.wins }}</td>
+        <template v-if="stage === undefined">
+          <td>{{ row.winsA }}</td>
+          <td>{{ row.winsB }}</td>
+        </template>
+        <td v-else>{{ row.wins }}</td>
         <td>{{ row.finals }}</td>
         <td>{{ row.semis }}</td>
         <td>{{ row.tournaments }}</td>
@@ -121,6 +140,13 @@ const partOptions: { part: Part; label: string }[] = [
   { part: 'year', label: 'Whole year' },
   { part: 'all', label: 'All time' },
 ]
+
+const stageOptions: { label: string; stage: 'a' | 'b' | undefined }[] = [
+  { label: 'A + B', stage: undefined },
+  { label: 'A-turnering', stage: 'a' },
+  { label: 'B-turnering', stage: 'b' },
+]
+const stage = ref<'a' | 'b' | undefined>(undefined)
 
 const tournaments = ref<TournamentLike[]>([])
 const games = ref<(TournamentGame & { tournamentId: string | null })[]>([])
@@ -196,7 +222,8 @@ const table = computed(() =>
     gamesByTournament.value,
     period.value,
     HISTORIC_RESULTS,
-    resolve
+    resolve,
+    stage.value
   )
 )
 
@@ -206,6 +233,8 @@ const champions = computed(() =>
     gamesByTournament.value,
     HISTORIC_RESULTS,
     resolve
+  ).filter(
+    (champion) => stage.value === undefined || champion.stage == stage.value
   )
 )
 
