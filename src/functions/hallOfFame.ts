@@ -125,6 +125,9 @@ export type HallRow = {
   id: string
   points: number
   wins: number
+  // wins is winsA + winsB.
+  winsA: number
+  winsB: number
   finals: number
   semis: number
   tournaments: number
@@ -233,6 +236,8 @@ const emptyRow = (id: string): HallRow => ({
   id,
   points: 0,
   wins: 0,
+  winsA: 0,
+  winsB: 0,
   finals: 0,
   semis: 0,
   tournaments: 0,
@@ -261,7 +266,9 @@ export const getHallOfFame = (
   gamesByTournament: Map<string, TournamentGame[]>,
   period: Period,
   history: HistoricResult[] = [],
-  resolve: (name: string) => string = (name) => name
+  resolve: (name: string) => string = (name) => name,
+  // Only count A-turnering or only B-turnering. Both when left out.
+  stage?: 'a' | 'b'
 ): HallRow[] => {
   const rows = new Map<string, HallRow>()
   const row = (id: string) => {
@@ -279,6 +286,7 @@ export const getHallOfFame = (
     resolve
   )) {
     if (!periodContains(period, result.date)) continue
+    if (stage && result.stage != stage) continue
     const multiplier = stageMultiplier(result.stage)
 
     for (const id of new Set(result.players)) row(id).tournaments += 1
@@ -286,6 +294,8 @@ export const getHallOfFame = (
     if (result.champion) {
       const winner = row(result.champion)
       winner.wins += 1
+      if (result.stage == 'a') winner.winsA += 1
+      else winner.winsB += 1
       winner.points += POINTS_WIN * multiplier
     }
     for (const id of result.finalists) {
