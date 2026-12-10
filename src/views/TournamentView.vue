@@ -31,6 +31,14 @@
       match is first to {{ tournament.setsPerMatchArray?.at(0) ?? 1 }} set(s),
       first to {{ tournament.legsPerSetArray?.at(0) ?? 1 }} leg(s) per set.
     </div>
+    <button
+      v-if="isRoundRobin && roundRobinState.finished"
+      class="primary"
+      style="margin-top: 1em"
+      @click="router.push({ name: 'tournament-bracket' })"
+    >
+      Make bracket
+    </button>
 
     <div class="row spaced">
       <h3>Overview</h3>
