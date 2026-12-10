@@ -3,6 +3,7 @@
   <button class="primary" @click="createTournament">
     Create new tournament
   </button>
+  <button @click="router.push({ name: 'hall-of-fame' })">Hall of fame</button>
 
   <h2>Tournaments</h2>
   <button

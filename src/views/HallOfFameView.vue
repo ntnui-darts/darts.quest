@@ -1,0 +1,183 @@
+<template>
+  <button id="back" @click="router.push({ name: 'tournament-lobby' })">
+    Back
+  </button>
+
+  <h2>Hall of fame</h2>
+  <p>
+    A-turnering: 3 points for the winner, 2 for the finalist and 1 for each
+    semi-finalist. B-turnering gives half. Gruppespill gives no points.
+  </p>
+
+  <h3>Semester</h3>
+  <div class="row">
+    <button
+      v-for="option in partOptions"
+      :key="option.part"
+      style="flex: 1"
+      :class="{ primary: part == option.part }"
+      @click="part = option.part"
+    >
+      {{ option.label }}
+    </button>
+  </div>
+  <div v-if="part != 'all' && years.length > 1" class="row">
+    <button
+      v-for="y in years"
+      :key="y"
+      style="flex: 1"
+      :class="{ primary: year == y }"
+      @click="year = y"
+    >
+      {{ y }}/{{ String((y + 1) % 100).padStart(2, '0') }}
+    </button>
+  </div>
+  <h3>{{ periodLabel(period) }}</h3>
+
+  <p v-if="loaded && table.length == 0">
+    No finished A-turnering or B-turnering in this period.
+  </p>
+  <table v-else style="width: 100%; text-align: center">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th style="text-align: left">Player</th>
+        <th>Pts</th>
+        <th title="Wins">W</th>
+        <th title="Finals">F</th>
+        <th title="Semi-finals">SF</th>
+        <th title="Tournaments">T</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr
+        v-for="(row, i) in table"
+        :key="row.id"
+        :style="{
+          fontWeight:
+            row.id == usersStore.getCurrentUser?.id ? 'bold' : 'normal',
+        }"
+      >
+        <td>{{ i > 0 && samePlace(i) ? '' : i + 1 }}</td>
+        <td style="text-align: left">
+          {{ stringMaxLength(usersStore.getName(row.id), 16) }}
+        </td>
+        <td>{{ row.points }}</td>
+        <td>{{ row.wins }}</td>
+        <td>{{ row.finals }}</td>
+        <td>{{ row.semis }}</td>
+        <td>{{ row.tournaments }}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <template v-if="champions.length">
+    <h3>Winners</h3>
+    <div v-for="champion in champions" :key="champion.tournamentId">
+      👑 {{ usersStore.getName(champion.championId) }}
+      <span style="opacity: 0.6">
+        · {{ champion.name }},
+        {{ new Date(champion.date).toLocaleDateString() }}
+      </span>
+    </div>
+  </template>
+  <br />
+  <br />
+</template>
+
+<script lang="ts" setup>
+import {
+  academicYear,
+  availableYears,
+  getChampions,
+  getHallOfFame,
+  groupGamesByTournament,
+  Period,
+  periodLabel,
+  TournamentLike,
+} from '@/functions/hallOfFame'
+import { stringMaxLength } from '@/functions/string'
+import { TournamentGame } from '@/functions/tournament'
+import { router } from '@/router'
+import { useAuthStore } from '@/stores/auth'
+import { useLoadingStore } from '@/stores/loading'
+import { useUsersStore } from '@/stores/users'
+import { supabase } from '@/supabase'
+import { computed, onMounted, ref } from 'vue'
+
+const usersStore = useUsersStore()
+
+type Part = 'autumn' | 'spring' | 'year' | 'all'
+const partOptions: { part: Part; label: string }[] = [
+  { part: 'autumn', label: 'Autumn' },
+  { part: 'spring', label: 'Spring' },
+  { part: 'year', label: 'Whole year' },
+  { part: 'all', label: 'All time' },
+]
+
+const tournaments = ref<TournamentLike[]>([])
+const games = ref<(TournamentGame & { tournamentId: string | null })[]>([])
+const loaded = ref(false)
+
+const part = ref<Part>('year')
+const year = ref(academicYear(new Date()) ?? new Date().getFullYear())
+
+const PAGE = 1000
+
+onMounted(async () => {
+  await useAuthStore().getSession()
+  useLoadingStore().loading = true
+
+  const tournamentResponse = await supabase.from('tournaments').select('*')
+  tournaments.value = (tournamentResponse.data ?? []) as TournamentLike[]
+
+  // Supabase returns at most 1000 rows per request, so read page by page.
+  const all: typeof games.value = []
+  for (let from = 0; ; from += PAGE) {
+    const response = await supabase
+      .from('games')
+      .select('tournamentId, result, createdAt, players')
+      .not('tournamentId', 'is', null)
+      .order('createdAt')
+      .range(from, from + PAGE - 1)
+    all.push(...(response.data ?? []))
+    if ((response.data?.length ?? 0) < PAGE) break
+  }
+  games.value = all
+
+  // Start on the latest season that has a tournament.
+  const latest = availableYears(tournaments.value).at(0)
+  if (latest !== undefined) year.value = latest
+
+  loaded.value = true
+  useLoadingStore().loading = false
+})
+
+const years = computed(() => availableYears(tournaments.value))
+
+const period = computed<Period>(() =>
+  part.value == 'all' ? { part: 'all' } : { part: part.value, year: year.value }
+)
+
+const gamesByTournament = computed(() => groupGamesByTournament(games.value))
+
+const table = computed(() =>
+  getHallOfFame(tournaments.value, gamesByTournament.value, period.value)
+)
+
+const champions = computed(() =>
+  getChampions(tournaments.value, gamesByTournament.value)
+)
+
+// Players on the same points, wins, finals and semi-finals share a place.
+const samePlace = (i: number) => {
+  const a = table.value[i - 1]
+  const b = table.value[i]
+  return (
+    a.points == b.points &&
+    a.wins == b.wins &&
+    a.finals == b.finals &&
+    a.semis == b.semis
+  )
+}
+</script>
