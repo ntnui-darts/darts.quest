@@ -182,3 +182,72 @@ test('champions, newest first, and the years with data', () => {
   )
   expect(availableYears(list)).toEqual([2026])
 })
+
+const history = [
+  {
+    date: '2026-11-23',
+    stage: 'a',
+    winner: 'Ann',
+    finalists: ['Bob'],
+    semis: ['Cy', 'Di'],
+  },
+  { date: '2026-11-24', stage: 'b', winner: 'Bob' },
+  // No winner known, the others still get their points.
+  { date: '2026-11-16', stage: 'a', finalists: ['Bob'], semis: ['Cy'] },
+] as const
+
+test('older results count with the same points', () => {
+  const table = getHallOfFame([], new Map(), { part: 'autumn', year: 2026 }, [
+    ...history,
+  ])
+  // Bob: 2 + 2 as finalist and 1.5 for winning a B. Ann: 3 for winning an A.
+  expect(table.map((r) => [r.id, r.points]).slice(0, 2)).toEqual([
+    ['Bob', 5.5],
+    ['Ann', 3],
+  ])
+  const bob = table.find((r) => r.id == 'Bob')!
+  expect([bob.wins, bob.finals, bob.tournaments]).toEqual([1, 2, 3])
+  const cy = table.find((r) => r.id == 'Cy')!
+  expect([cy.points, cy.semis]).toEqual([2, 2])
+})
+
+test('names are changed to ids before they are counted', () => {
+  const table = getHallOfFame(
+    [],
+    new Map(),
+    { part: 'all' },
+    [...history],
+    (name) => (name == 'Ann' ? 'u1' : name)
+  )
+  expect(table.some((r) => r.id == 'u1' && r.wins == 1)).toBe(true)
+  expect(table.some((r) => r.id == 'Ann')).toBe(false)
+})
+
+test('a tournament in the database wins over the same day in the file', () => {
+  const games = new Map([['a', finished]])
+  const list = [
+    tournament(
+      'a',
+      'A-turnering 23. november 2026',
+      ['a', 'b', 'c', 'd'],
+      '2026-11-23T18:30:00'
+    ),
+  ]
+  const table = getHallOfFame(list, games, { part: 'autumn', year: 2026 }, [
+    ...history,
+  ])
+  // The A on 23 November comes from the database, not from the file.
+  expect(table.some((r) => r.id == 'Ann')).toBe(false)
+  expect(table.find((r) => r.id == 'a')!.wins).toBe(1)
+  // The other days of the file still count.
+  expect(table.some((r) => r.id == 'Bob')).toBe(true)
+  const champions = getChampions(list, games, [...history])
+  expect(champions.map((c) => c.championId)).toEqual(['Bob', 'a'])
+})
+
+test('older results add years and winners', () => {
+  expect(availableYears([], [...history])).toEqual([2026])
+  expect(
+    getChampions([], new Map(), [...history]).map((c) => c.championId)
+  ).toEqual(['Bob', 'Ann'])
+})

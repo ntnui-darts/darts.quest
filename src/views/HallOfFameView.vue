@@ -60,7 +60,7 @@
       >
         <td>{{ i > 0 && samePlace(i) ? '' : i + 1 }}</td>
         <td style="text-align: left">
-          {{ stringMaxLength(usersStore.getName(row.id), 16) }}
+          {{ stringMaxLength(displayName(row.id), 16) }}
         </td>
         <td>{{ row.points }}</td>
         <td>{{ row.wins }}</td>
@@ -74,13 +74,18 @@
   <template v-if="champions.length">
     <h3>Winners</h3>
     <div v-for="champion in champions" :key="champion.tournamentId">
-      👑 {{ usersStore.getName(champion.championId) }}
+      👑 {{ displayName(champion.championId) }}
       <span style="opacity: 0.6">
         · {{ champion.name }},
         {{ new Date(champion.date).toLocaleDateString() }}
       </span>
     </div>
   </template>
+  <p v-if="unmatchedNames.length" style="opacity: 0.6">
+    Not matched to a player in the app: {{ unmatchedNames.join(', ') }}. To
+    connect a name, add it to PLAYER_ALIASES in
+    <code>src/data/historicResults.ts</code>.
+  </p>
   <br />
   <br />
 </template>
@@ -96,6 +101,8 @@ import {
   periodLabel,
   TournamentLike,
 } from '@/functions/hallOfFame'
+import { HISTORIC_RESULTS, PLAYER_ALIASES } from '@/data/historicResults'
+import { matchUserId } from '@/functions/playerNames'
 import { stringMaxLength } from '@/functions/string'
 import { TournamentGame } from '@/functions/tournament'
 import { router } from '@/router'
@@ -146,14 +153,16 @@ onMounted(async () => {
   games.value = all
 
   // Start on the latest season that has a tournament.
-  const latest = availableYears(tournaments.value).at(0)
+  const latest = availableYears(tournaments.value, HISTORIC_RESULTS).at(0)
   if (latest !== undefined) year.value = latest
 
   loaded.value = true
   useLoadingStore().loading = false
 })
 
-const years = computed(() => availableYears(tournaments.value))
+const years = computed(() =>
+  availableYears(tournaments.value, HISTORIC_RESULTS)
+)
 
 const period = computed<Period>(() =>
   part.value == 'all' ? { part: 'all' } : { part: part.value, year: year.value }
@@ -161,12 +170,43 @@ const period = computed<Period>(() =>
 
 const gamesByTournament = computed(() => groupGamesByTournament(games.value))
 
+// Older results are written with names. A name that matches a player of the
+// app is counted as that player, any other name is kept as it is written.
+const NAME_PREFIX = 'name:'
+const resolve = (name: string) =>
+  matchUserId(name, usersStore._users, PLAYER_ALIASES) ?? NAME_PREFIX + name
+
+const displayName = (id: string) =>
+  id.startsWith(NAME_PREFIX)
+    ? id.slice(NAME_PREFIX.length)
+    : usersStore.getName(id)
+
+const unmatchedNames = computed(() => {
+  const names = HISTORIC_RESULTS.flatMap((r) => [
+    ...(r.winner ? [r.winner] : []),
+    ...(r.finalists ?? []),
+    ...(r.semis ?? []),
+  ])
+  return [...new Set(names)].filter((n) => resolve(n).startsWith(NAME_PREFIX))
+})
+
 const table = computed(() =>
-  getHallOfFame(tournaments.value, gamesByTournament.value, period.value)
+  getHallOfFame(
+    tournaments.value,
+    gamesByTournament.value,
+    period.value,
+    HISTORIC_RESULTS,
+    resolve
+  )
 )
 
 const champions = computed(() =>
-  getChampions(tournaments.value, gamesByTournament.value)
+  getChampions(
+    tournaments.value,
+    gamesByTournament.value,
+    HISTORIC_RESULTS,
+    resolve
+  )
 )
 
 // Players on the same points, wins, finals and semi-finals share a place.
