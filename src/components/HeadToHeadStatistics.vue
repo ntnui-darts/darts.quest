@@ -40,131 +40,161 @@
         </button>
       </div>
 
-      <div
-        style="
-          display: flex;
-          justify-content: space-around;
-          align-items: baseline;
-          font-size: 2.5em;
-          margin: 0.5em 0;
-        "
-      >
-        <span
-          :style="{ fontWeight: record.aWins >= record.bWins ? 'bold' : '' }"
+      <div class="row options" style="overflow: auto">
+        <button
+          v-for="option in periodOptions"
+          :key="option.label"
+          :class="{ selected: months === option.months }"
+          @click="months = option.months"
         >
-          {{ record.aWins }}
-        </span>
-        <span style="font-size: 0.4em; opacity: 0.6">legs won</span>
-        <span
-          :style="{ fontWeight: record.bWins >= record.aWins ? 'bold' : '' }"
-        >
-          {{ record.bWins }}
-        </span>
+          {{ option.label }}
+        </button>
       </div>
-      <div
-        style="display: flex; height: 8px; border-radius: 4px; overflow: hidden"
-      >
-        <div
-          :style="{ flex: record.aWins, background: 'var(--c-green)' }"
-        ></div>
-        <div :style="{ flex: record.bWins, background: 'var(--c-red)' }"></div>
-      </div>
-      <p>
-        {{ record.games.length }} legs played, first
-        {{ new Date(record.games[0].createdAt).toLocaleDateString() }}, latest
-        {{ new Date(record.games.at(-1)!.createdAt).toLocaleDateString() }}.
-        <template v-if="record.streak && record.streak.length > 1">
-          {{ usersStore.getName(record.streak.winner == 'a' ? a : b) }} has won
-          the last {{ record.streak.length }}.
-        </template>
+
+      <p v-if="record.games.length == 0">
+        No legs between them in this period.
       </p>
-
-      <h3>Latest legs</h3>
-      <div style="display: flex; gap: 6px; flex-wrap: wrap">
-        <span
-          v-for="(winner, i) in record.form"
-          :key="i"
-          :title="usersStore.getName(winner == 'a' ? a : b)"
-          :style="{
-            width: '1.8em',
-            height: '1.8em',
-            lineHeight: '1.8em',
-            textAlign: 'center',
-            borderRadius: '50%',
-            background: winner == 'a' ? 'var(--c-green)' : 'var(--c-red)',
-          }"
+      <template v-else>
+        <div
+          style="
+            display: flex;
+            justify-content: space-around;
+            align-items: baseline;
+            font-size: 2.5em;
+            margin: 0.5em 0;
+          "
         >
-          {{ winner == 'a' ? initial(a) : initial(b) }}
-        </span>
-      </div>
-      <p style="opacity: 0.6">Newest first.</p>
+          <span
+            :style="{ fontWeight: record.aWins >= record.bWins ? 'bold' : '' }"
+          >
+            {{ record.aWins }}
+          </span>
+          <span style="font-size: 0.4em; opacity: 0.6">legs won</span>
+          <span
+            :style="{ fontWeight: record.bWins >= record.aWins ? 'bold' : '' }"
+          >
+            {{ record.bWins }}
+          </span>
+        </div>
+        <div
+          style="
+            display: flex;
+            height: 8px;
+            border-radius: 4px;
+            overflow: hidden;
+          "
+        >
+          <div
+            :style="{ flex: record.aWins, background: 'var(--c-green)' }"
+          ></div>
+          <div
+            :style="{ flex: record.bWins, background: 'var(--c-red)' }"
+          ></div>
+        </div>
+        <p>
+          {{ record.games.length }} legs played, first
+          {{ new Date(record.games[0].createdAt).toLocaleDateString() }}, latest
+          {{ new Date(record.games.at(-1)!.createdAt).toLocaleDateString() }}.
+          <template v-if="record.streak && record.streak.length > 1">
+            {{ usersStore.getName(record.streak.winner == 'a' ? a : b) }} has
+            won the last {{ record.streak.length }}.
+          </template>
+        </p>
 
-      <template v-if="type === undefined && record.byType.length > 1">
-        <h3>Per game type</h3>
-        <table style="width: 100%; text-align: center">
-          <tbody>
-            <tr v-for="row in record.byType" :key="row.type">
-              <td style="text-align: left">{{ typeName(row.type) }}</td>
-              <td>{{ row.aWins }}</td>
-              <td>-</td>
-              <td>{{ row.bWins }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </template>
+        <h3>Latest legs</h3>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap">
+          <span
+            v-for="(winner, i) in record.form"
+            :key="i"
+            :title="usersStore.getName(winner == 'a' ? a : b)"
+            :style="{
+              width: '1.8em',
+              height: '1.8em',
+              lineHeight: '1.8em',
+              textAlign: 'center',
+              borderRadius: '50%',
+              background: winner == 'a' ? 'var(--c-green)' : 'var(--c-red)',
+            }"
+          >
+            {{ winner == 'a' ? initial(a) : initial(b) }}
+          </span>
+        </div>
+        <p style="opacity: 0.6">Newest first.</p>
 
-      <template v-if="x01Rows.length">
-        <h3>X01 in these legs</h3>
-        <table style="width: 100%; text-align: center">
-          <thead>
-            <tr>
-              <th style="text-align: left"></th>
-              <th>{{ stringMaxLength(usersStore.getName(a), 10) }}</th>
-              <th>{{ stringMaxLength(usersStore.getName(b), 10) }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in x01Rows" :key="row.label">
-              <td style="text-align: left">{{ row.label }}</td>
-              <td :style="{ fontWeight: row.best == 'a' ? 'bold' : '' }">
-                {{ row.a }}
-              </td>
-              <td :style="{ fontWeight: row.best == 'b' ? 'bold' : '' }">
-                {{ row.b }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </template>
+        <template v-if="type === undefined && record.byType.length > 1">
+          <h3>Per game type</h3>
+          <table style="width: 100%; text-align: center">
+            <tbody>
+              <tr v-for="row in record.byType" :key="row.type">
+                <td style="text-align: left">{{ typeName(row.type) }}</td>
+                <td>{{ row.aWins }}</td>
+                <td>-</td>
+                <td>{{ row.bWins }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </template>
 
-      <template v-if="record.tournaments.length">
-        <h3>Tournaments</h3>
-        <table style="width: 100%; text-align: center">
-          <tbody>
-            <tr
-              v-for="meeting in record.tournaments"
-              :key="meeting.tournamentId"
-            >
-              <td style="text-align: left">
-                {{ tournamentNames.get(meeting.tournamentId) ?? 'Tournament' }}
-                <span style="opacity: 0.6">
-                  {{ new Date(meeting.date).toLocaleDateString() }}
-                </span>
-              </td>
-              <td>{{ meeting.aWins }}</td>
-              <td>-</td>
-              <td>{{ meeting.bWins }}</td>
-            </tr>
-          </tbody>
-        </table>
-        <p style="opacity: 0.6">Legs won in each tournament.</p>
+        <template v-if="x01Rows.length">
+          <h3>X01 in these legs</h3>
+          <table style="width: 100%; text-align: center">
+            <thead>
+              <tr>
+                <th style="text-align: left"></th>
+                <th>{{ stringMaxLength(usersStore.getName(a), 10) }}</th>
+                <th>{{ stringMaxLength(usersStore.getName(b), 10) }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in x01Rows" :key="row.label">
+                <td style="text-align: left">{{ row.label }}</td>
+                <td :style="{ fontWeight: row.best == 'a' ? 'bold' : '' }">
+                  {{ row.a }}
+                </td>
+                <td :style="{ fontWeight: row.best == 'b' ? 'bold' : '' }">
+                  {{ row.b }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </template>
+
+        <template v-if="record.tournaments.length">
+          <h3>Tournaments</h3>
+          <table style="width: 100%; text-align: center">
+            <tbody>
+              <tr
+                v-for="meeting in record.tournaments"
+                :key="meeting.tournamentId"
+              >
+                <td style="text-align: left">
+                  {{
+                    tournamentNames.get(meeting.tournamentId) ?? 'Tournament'
+                  }}
+                  <span style="opacity: 0.6">
+                    {{ new Date(meeting.date).toLocaleDateString() }}
+                  </span>
+                </td>
+                <td>{{ meeting.aWins }}</td>
+                <td>-</td>
+                <td>{{ meeting.bWins }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p style="opacity: 0.6">Legs won in each tournament.</p>
+        </template>
       </template>
     </template>
   </template>
 </template>
 
 <script lang="ts" setup>
-import { getHeadToHead, H2HGame, typesBetween } from '@/functions/headToHead'
+import {
+  getHeadToHead,
+  H2HGame,
+  monthsAgo,
+  typesBetween,
+} from '@/functions/headToHead'
 import { stringMaxLength } from '@/functions/string'
 import {
   getPlayerStats,
@@ -183,6 +213,15 @@ const usersStore = useUsersStore()
 const a = ref<string | undefined>(undefined)
 const b = ref<string | undefined>(undefined)
 const type = ref<string | undefined>(undefined)
+
+// The same choices as for the tournaments on the personal page.
+const periodOptions: { label: string; months: number | undefined }[] = [
+  { label: '3 months', months: 3 },
+  { label: '6 months', months: 6 },
+  { label: '1 year', months: 12 },
+  { label: 'All', months: undefined },
+]
+const months = ref<number | undefined>(undefined)
 const loading = ref(false)
 
 const games = ref<H2HGame[]>([])
@@ -271,7 +310,13 @@ const allTypes = computed(() =>
 )
 
 const record = computed(() =>
-  getHeadToHead(games.value, a.value ?? '', b.value ?? '', type.value)
+  getHeadToHead(
+    games.value,
+    a.value ?? '',
+    b.value ?? '',
+    type.value,
+    months.value === undefined ? undefined : monthsAgo(months.value)
+  )
 )
 
 const x01Stats = computed<PlayerStats[]>(() => {

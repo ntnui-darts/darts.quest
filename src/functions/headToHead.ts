@@ -59,10 +59,14 @@ export const getHeadToHead = (
   allGames: H2HGame[],
   aId: string,
   bId: string,
-  type?: string
+  type?: string,
+  // Only games from this moment on. All games when left out.
+  since?: Date
 ): HeadToHead => {
   const games = gamesBetween(allGames, aId, bId).filter(
-    (game) => type === undefined || game.type == type
+    (game) =>
+      (type === undefined || game.type == type) &&
+      (since === undefined || new Date(game.createdAt) >= since)
   )
   const winnerOf = (game: H2HGame): 'a' | 'b' =>
     game.result[0] == aId ? 'a' : 'b'
@@ -122,3 +126,10 @@ export const typesBetween = (
   aId: string,
   bId: string
 ): string[] => [...new Set(gamesBetween(games, aId, bId).map((g) => g.type))]
+
+// The start of "the last N months", counted back from now.
+export const monthsAgo = (months: number, now: Date = new Date()) => {
+  const date = new Date(now)
+  date.setMonth(date.getMonth() - months)
+  return date
+}
