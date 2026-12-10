@@ -20,6 +20,9 @@
   <PersonalStatistics v-if="tabSelected == 'personal'"></PersonalStatistics>
   <TableStatistics v-if="tabSelected == 'tables'"></TableStatistics>
   <GraphStatistics v-if="tabSelected == 'graphs'"></GraphStatistics>
+  <HeadToHeadStatistics
+    v-if="tabSelected == 'headtohead'"
+  ></HeadToHeadStatistics>
   <BeerStatistics v-if="tabSelected == 'beer'"></BeerStatistics>
   <AchievementStatistics
     v-if="tabSelected == 'achievements'"
@@ -30,13 +33,14 @@
 import AchievementStatistics from '@/components/AchievementStatistics.vue'
 import BeerStatistics from '@/components/BeerStatistics.vue'
 import GraphStatistics from '@/components/GraphStatistics.vue'
+import HeadToHeadStatistics from '@/components/HeadToHeadStatistics.vue'
 import PersonalStatistics from '@/components/PersonalStatistics.vue'
 import TableStatistics from '@/components/TableStatistics.vue'
 import { router } from '@/router'
 import { ref } from 'vue'
 
 const tabSelected = ref<
-  'personal' | 'tables' | 'graphs' | 'beer' | 'achievements'
+  'personal' | 'tables' | 'graphs' | 'headtohead' | 'beer' | 'achievements'
 >('personal')
 
 const scrollTabButtonIntoView = (tab: string) => {
@@ -52,6 +56,7 @@ const tabs = [
   { tab: 'personal', text: 'Personal' },
   { tab: 'tables', text: 'Global Tables' },
   { tab: 'graphs', text: 'Global Graphs' },
+  { tab: 'headtohead', text: 'Head to Head' },
   { tab: 'beer', text: 'Beer' },
   { tab: 'achievements', text: 'Achievements' },
 ] as const
