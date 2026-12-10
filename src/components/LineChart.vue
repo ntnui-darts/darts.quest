@@ -1,5 +1,5 @@
 <template>
-  <div style="position: relative; width: auto; height: 500px">
+  <div :style="{ position: 'relative', width: 'auto', height: `${height}px` }">
     <button
       v-if="showSmoothButton"
       style="position: absolute; right: 0; top: -3em"
@@ -22,8 +22,12 @@ const props = withDefaults(
   defineProps<{
     datasets: ChartDataset<'line', Point[]>[]
     showSmoothButton?: boolean
+    // Lines with fewer points than this are not drawn.
+    minPoints?: number
+    height?: number
+    showPoints?: boolean
   }>(),
-  { showSmoothButton: true }
+  { showSmoothButton: true, minPoints: 4, showPoints: false, height: 500 }
 )
 
 const chartElement = ref<HTMLCanvasElement | null>(null)
@@ -34,15 +38,15 @@ const buildChart = async () => {
   if (!chartElement.value) return
 
   let datasets = props.datasets
-    .filter((data) => data.data.length > 3)
+    .filter((data) => data.data.length >= props.minPoints)
     .map((dataset) => ({
       ...dataset,
       data: smoothEnabled.value ? smoothPoints(dataset.data) : dataset.data,
       cubicInterpolationMode: smoothEnabled.value ? 'monotone' : 'default',
       pointHoverRadius: 12,
       pointHitRadius: 12,
-      borderWidth: 4,
-      pointRadius: 0,
+      borderWidth: dataset.borderWidth ?? 4,
+      pointRadius: dataset.pointRadius ?? (props.showPoints ? 5 : 0),
     }))
 
   if (smoothEnabled.value && props.datasets.length == 1) {

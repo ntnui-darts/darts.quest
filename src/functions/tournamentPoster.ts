@@ -372,7 +372,7 @@ export const buildStatsPoster = (
     .map(
       (s) =>
         `<tr style="height:${rowPx}px;border-top:1px solid ${COLOR.line}">` +
-        `<td style="${ellipsis}max-width:0;text-align:left;font-weight:600">` +
+        `<td style="${ellipsis}max-width:0;text-align:left">` +
         `${shortName(info, s.id, 16)}</td>` +
         num(
           s.average.toFixed(1),
@@ -559,7 +559,7 @@ const compactStatsCard = (info: PosterInfo, stats: PlayerStats[]) => {
       ].filter(Boolean)
       return (
         `<tr style="height:${Math.round(f * 1.7)}px;border-top:1px solid ${COLOR.line}">` +
-        `<td style="${ellipsis}max-width:0;text-align:left;font-weight:600">` +
+        `<td style="${ellipsis}max-width:0;text-align:left">` +
         `${shortName(info, s.id, 14)}</td>` +
         num(s.average.toFixed(1), mark(Math.round(s.average * 10), topAvg)) +
         num(`${s.highestVisit}`, mark(s.highestVisit, topBest)) +
