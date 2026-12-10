@@ -7,6 +7,21 @@
 
   <label for="setsPerMatch">Tournament Name</label>
   <input id="tournamentName" v-model="gameSelectionStore.tournamentName" />
+  <div class="row">
+    <button
+      v-for="option in stageOptions"
+      :key="option.stage"
+      style="flex: 1"
+      @click="
+        gameSelectionStore.tournamentName = suggestTournamentName(
+          option.stage,
+          new Date()
+        )
+      "
+    >
+      {{ option.label }}
+    </button>
+  </div>
 
   <h2>Format</h2>
   <div class="row">
@@ -183,6 +198,11 @@ import {
   splitIntoGroups,
   tournamentTypeFor,
 } from '@/functions/tournament'
+import {
+  STAGE_PREFIX,
+  suggestTournamentName,
+  TournamentStage,
+} from '@/functions/tournamentName'
 import { router } from '@/router'
 import { useAuthStore } from '@/stores/auth'
 import { useGameSelectionStore } from '@/stores/gameSelection'
@@ -195,6 +215,10 @@ import { computed, onMounted, watch } from 'vue'
 const usersStore = useUsersStore()
 const authStore = useAuthStore()
 const gameSelectionStore = useGameSelectionStore()
+
+const stageOptions = (Object.keys(STAGE_PREFIX) as TournamentStage[]).map(
+  (stage) => ({ stage, label: STAGE_PREFIX[stage] })
+)
 
 const bracketOptions: { value: BracketOrder; label: string }[] = [
   { value: 'random', label: 'Random draw' },

@@ -13,6 +13,7 @@ const SpectateView = () => import('@/views/SpectateView.vue')
 const TournamentLobbyView = () => import('@/views/TournamentLobbyView.vue')
 const TournamentCreateView = () => import('@/views/TournamentCreateView.vue')
 const TournamentView = () => import('@/views/TournamentView.vue')
+const TournamentBracketView = () => import('@/views/TournamentBracketView.vue')
 
 const routes: Readonly<RouteRecordRaw[]> = [
   { path: '/', name: 'root', redirect: { name: 'home' } },
@@ -43,6 +44,11 @@ const routes: Readonly<RouteRecordRaw[]> = [
     path: '/tournament',
     name: 'tournament',
     component: TournamentView,
+  },
+  {
+    path: '/tournament-bracket',
+    name: 'tournament-bracket',
+    component: TournamentBracketView,
   },
   // { path: '/:pathMatch(.*)*', name: 'not-found', redirect: '/' },
 ]
