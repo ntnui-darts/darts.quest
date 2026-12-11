@@ -100,6 +100,41 @@
       </span>
     </div>
   </template>
+  <h3>Awards</h3>
+  <button v-if="!awardsShown" @click="showAwards">
+    Show awards for {{ periodLabel(period) }}
+  </button>
+  <template v-else>
+    <p v-if="awardsLoading">Loading..</p>
+    <p v-else-if="awards.length == 0">
+      No 501 legs in this period for the chosen tournaments.
+    </p>
+    <template v-else>
+      <table style="width: 100%">
+        <tbody>
+          <tr v-for="award in awards" :key="award.key">
+            <td style="text-align: left">{{ award.title }}</td>
+            <td style="text-align: right">
+              {{
+                award.winners
+                  .map((id) => stringMaxLength(displayName(id), 14))
+                  .join(', ')
+              }}
+              <span style="opacity: 0.6">· {{ formatAward(award) }}</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p style="font-size: 0.85em; opacity: 0.7">
+        From the 501 legs of
+        {{ stage ? STAGE_NAMES[stage] : 'A-turnering and B-turnering' }}
+        in this period. The Gruppespill and other tournaments do not count. Most
+        tournaments counts every tournament played, whatever the start score.
+        The average needs at least {{ MIN_AVERAGE_LEGS }} legs. Players with the
+        same best value share an award.
+      </p>
+    </template>
+  </template>
   <p v-if="unmatchedNames.length" style="opacity: 0.6">
     Not matched to a player in the app: {{ unmatchedNames.join(', ') }}. To
     connect a name, add it to PLAYER_ALIASES in
@@ -118,18 +153,27 @@ import {
   groupGamesByTournament,
   Period,
   periodLabel,
+  periodRange,
   TournamentLike,
 } from '@/functions/hallOfFame'
 import { HISTORIC_RESULTS, PLAYER_ALIASES } from '@/data/historicResults'
 import { matchUserId } from '@/functions/playerNames'
+import {
+  AwardLeg,
+  formatAward,
+  getAwardsFromLegs,
+  legsOfStages,
+  MIN_AVERAGE_LEGS,
+} from '@/functions/awards'
 import { stringMaxLength } from '@/functions/string'
 import { TournamentGame } from '@/functions/tournament'
+import { parseStage } from '@/functions/tournamentName'
 import { router } from '@/router'
 import { useAuthStore } from '@/stores/auth'
 import { useLoadingStore } from '@/stores/loading'
 import { useUsersStore } from '@/stores/users'
 import { supabase } from '@/supabase'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 
 const usersStore = useUsersStore()
 
@@ -147,6 +191,7 @@ const stageOptions: { label: string; stage: 'a' | 'b' | undefined }[] = [
   { label: 'B-turnering', stage: 'b' },
 ]
 const stage = ref<'a' | 'b' | undefined>(undefined)
+const STAGE_NAMES = { a: 'A-turnering', b: 'B-turnering' }
 
 const tournaments = ref<TournamentLike[]>([])
 const games = ref<(TournamentGame & { tournamentId: string | null })[]>([])
@@ -237,6 +282,69 @@ const champions = computed(() =>
     (champion) => stage.value === undefined || champion.stage == stage.value
   )
 )
+
+// The awards are made from the legs of the period. That is a lot of data, so
+// they are only loaded when asked for.
+const awardsShown = ref(false)
+const awardsLoading = ref(false)
+const awardLegs = ref<AwardLeg[]>([])
+let awardsRequest = 0
+
+const loadAwards = async () => {
+  const current = ++awardsRequest
+  awardsLoading.value = true
+  const [from, to] =
+    period.value.part == 'all'
+      ? [new Date(0), new Date(4102444800000)]
+      : periodRange(period.value)
+
+  const loadedLegs: AwardLeg[] = []
+  for (let start = 0; ; start += PAGE) {
+    const response = await supabase
+      .from('legs')
+      .select(
+        'userId, finish, type, typeAttributes, visits, games!inner(tournamentId)'
+      )
+      .eq('type', 'x01')
+      .not('games.tournamentId', 'is', null)
+      .gte('createdAt', from.toISOString())
+      .lt('createdAt', to.toISOString())
+      .order('createdAt')
+      .range(start, start + PAGE - 1)
+    for (const row of response.data ?? []) {
+      const games = row.games as unknown as { tournamentId: string | null }
+      loadedLegs.push({
+        ...(row as unknown as AwardLeg),
+        tournamentId: games?.tournamentId ?? null,
+      })
+    }
+    if ((response.data?.length ?? 0) < PAGE) break
+  }
+
+  // Ignore the answer if another period was chosen in the meantime.
+  if (current != awardsRequest) return
+  awardLegs.value = loadedLegs
+  awardsLoading.value = false
+}
+
+const showAwards = () => {
+  awardsShown.value = true
+  loadAwards()
+}
+watch(period, () => {
+  if (awardsShown.value) loadAwards()
+})
+
+// Only A-turnering and B-turnering give awards, or the one that is chosen
+// with the buttons at the top.
+const awards = computed(() => {
+  const stages = new Map(
+    tournaments.value.map((t) => [t.id, parseStage(t.name)])
+  )
+  return getAwardsFromLegs(
+    legsOfStages(awardLegs.value, (id) => stages.get(id), stage.value)
+  )
+})
 
 // Players on the same points, wins, finals and semi-finals share a place.
 const samePlace = (i: number) => {
