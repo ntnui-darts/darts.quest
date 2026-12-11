@@ -3,6 +3,7 @@ import {
   countTournaments,
   formatAward,
   getAwardsFromLegs,
+  legsOfStages,
   getAwards,
 } from '@/functions/awards'
 import { PlayerStats } from '@/functions/tournamentStats'
@@ -114,4 +115,33 @@ test('only 501 legs count for the numbers, all legs for tournaments', () => {
   for (const award of awards.filter((a) => a.key != 'tournaments')) {
     expect(award.winners.includes('b')).toBe(false)
   }
+})
+
+test('only the legs of A and B tournaments, or of one of them', () => {
+  const leg = (tournamentId: string | null): AwardLeg => ({
+    userId: 'a',
+    finish: false,
+    type: 'x01',
+    typeAttributes: [],
+    visits: [],
+    tournamentId,
+  })
+  const stages: Record<string, string | undefined> = {
+    ta: 'a',
+    tb: 'b',
+    tg: 'group',
+    tn: undefined,
+  }
+  const legs = [leg('ta'), leg('tb'), leg('tg'), leg('tn'), leg(null), leg('?')]
+  const stageOf = (id: string) => stages[id]
+  expect(legsOfStages(legs, stageOf).map((l) => l.tournamentId)).toEqual([
+    'ta',
+    'tb',
+  ])
+  expect(legsOfStages(legs, stageOf, 'a').map((l) => l.tournamentId)).toEqual([
+    'ta',
+  ])
+  expect(legsOfStages(legs, stageOf, 'b').map((l) => l.tournamentId)).toEqual([
+    'tb',
+  ])
 })

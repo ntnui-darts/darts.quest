@@ -137,6 +137,19 @@ export const getAwardsFromLegs = (legs: AwardLeg[]): Award[] => {
   return getAwards(getPlayerStats(ids, legs501), countTournaments(legs))
 }
 
+// The legs of A-turnering and B-turnering, or only one of them. The Gruppespill
+// and other tournaments do not give awards. `stageOf` tells the stage of a
+// tournament from its id.
+export const legsOfStages = (
+  legs: AwardLeg[],
+  stageOf: (tournamentId: string) => string | undefined,
+  stage?: 'a' | 'b'
+) =>
+  legs.filter((leg) => {
+    const legStage = leg.tournamentId ? stageOf(leg.tournamentId) : undefined
+    return stage ? legStage == stage : legStage == 'a' || legStage == 'b'
+  })
+
 export const formatAward = (award: Award) => {
   if (award.key == 'average') return award.value.toFixed(1)
   if (award.key == 'fastest') return `${award.value} darts`

@@ -106,7 +106,9 @@
   </button>
   <template v-else>
     <p v-if="awardsLoading">Loading..</p>
-    <p v-else-if="awards.length == 0">No x01 tournament legs in this period.</p>
+    <p v-else-if="awards.length == 0">
+      No 501 legs in this period for the chosen tournaments.
+    </p>
     <template v-else>
       <table style="width: 100%">
         <tbody>
@@ -124,10 +126,12 @@
         </tbody>
       </table>
       <p style="font-size: 0.85em; opacity: 0.7">
-        From the 501 legs of all tournaments in this period, including the
-        Gruppespill. Most tournaments counts every tournament played, whatever
-        the start score. The average needs at least {{ MIN_AVERAGE_LEGS }} legs.
-        Players with the same best value share an award.
+        From the 501 legs of
+        {{ stage ? STAGE_NAMES[stage] : 'A-turnering and B-turnering' }}
+        in this period. The Gruppespill and other tournaments do not count. Most
+        tournaments counts every tournament played, whatever the start score.
+        The average needs at least {{ MIN_AVERAGE_LEGS }} legs. Players with the
+        same best value share an award.
       </p>
     </template>
   </template>
@@ -158,10 +162,12 @@ import {
   AwardLeg,
   formatAward,
   getAwardsFromLegs,
+  legsOfStages,
   MIN_AVERAGE_LEGS,
 } from '@/functions/awards'
 import { stringMaxLength } from '@/functions/string'
 import { TournamentGame } from '@/functions/tournament'
+import { parseStage } from '@/functions/tournamentName'
 import { router } from '@/router'
 import { useAuthStore } from '@/stores/auth'
 import { useLoadingStore } from '@/stores/loading'
@@ -185,6 +191,7 @@ const stageOptions: { label: string; stage: 'a' | 'b' | undefined }[] = [
   { label: 'B-turnering', stage: 'b' },
 ]
 const stage = ref<'a' | 'b' | undefined>(undefined)
+const STAGE_NAMES = { a: 'A-turnering', b: 'B-turnering' }
 
 const tournaments = ref<TournamentLike[]>([])
 const games = ref<(TournamentGame & { tournamentId: string | null })[]>([])
@@ -328,7 +335,16 @@ watch(period, () => {
   if (awardsShown.value) loadAwards()
 })
 
-const awards = computed(() => getAwardsFromLegs(awardLegs.value))
+// Only A-turnering and B-turnering give awards, or the one that is chosen
+// with the buttons at the top.
+const awards = computed(() => {
+  const stages = new Map(
+    tournaments.value.map((t) => [t.id, parseStage(t.name)])
+  )
+  return getAwardsFromLegs(
+    legsOfStages(awardLegs.value, (id) => stages.get(id), stage.value)
+  )
+})
 
 // Players on the same points, wins, finals and semi-finals share a place.
 const samePlace = (i: number) => {
