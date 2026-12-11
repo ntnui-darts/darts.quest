@@ -208,6 +208,9 @@ import { supabase } from '@/supabase'
 import { computed, onMounted, ref, watch } from 'vue'
 import PlayerSearch from './PlayerSearch.vue'
 
+// An opponent to start with, chosen on the personal tab.
+const props = defineProps<{ opponent?: string }>()
+
 const usersStore = useUsersStore()
 
 const a = ref<string | undefined>(undefined)
@@ -230,6 +233,7 @@ const tournamentNames = ref(new Map<string, string>())
 
 onMounted(() => {
   a.value = usersStore.getCurrentUser?.id
+  b.value = props.opponent
 })
 
 const typeName = (t: string) => GameTypeNames[t as GameType] ?? t

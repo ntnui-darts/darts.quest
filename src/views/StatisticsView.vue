@@ -17,11 +17,15 @@
       {{ text }}
     </button>
   </div>
-  <PersonalStatistics v-if="tabSelected == 'personal'"></PersonalStatistics>
+  <PersonalStatistics
+    v-if="tabSelected == 'personal'"
+    @open-head-to-head="openHeadToHead"
+  ></PersonalStatistics>
   <TableStatistics v-if="tabSelected == 'tables'"></TableStatistics>
   <GraphStatistics v-if="tabSelected == 'graphs'"></GraphStatistics>
   <HeadToHeadStatistics
     v-if="tabSelected == 'headtohead'"
+    :opponent="opponent"
   ></HeadToHeadStatistics>
   <BeerStatistics v-if="tabSelected == 'beer'"></BeerStatistics>
   <AchievementStatistics
@@ -42,6 +46,13 @@ import { ref } from 'vue'
 const tabSelected = ref<
   'personal' | 'tables' | 'graphs' | 'headtohead' | 'beer' | 'achievements'
 >('personal')
+
+// Opened from the rivals on the personal tab.
+const opponent = ref<string | undefined>(undefined)
+const openHeadToHead = (id: string) => {
+  opponent.value = id
+  tabSelected.value = 'headtohead'
+}
 
 const scrollTabButtonIntoView = (tab: string) => {
   const btn = document.querySelector(`button#${tab}`)
