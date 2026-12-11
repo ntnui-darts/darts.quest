@@ -2,6 +2,7 @@
 // the x01 legs of tournaments, with the same numbers as the tournament
 // statistics.
 
+import { getTypeAttributeOrDefault } from '@/types/typeAttributes'
 import {
   getPlayerStats,
   PlayerStats,
@@ -120,10 +121,20 @@ export const getAwards = (
   ]
 }
 
-// Everything from the legs: one call for the view.
+// Only 501 counts. A fast leg or a high average in 301 is not as hard, so it
+// should not win an award. A leg without a start score is a 501 leg, as in the
+// rest of the app.
+export const AWARD_START_SCORE = 501
+
+export const isAwardLeg = (leg: StatsLeg) =>
+  getTypeAttributeOrDefault(leg, 'startScore') == AWARD_START_SCORE
+
+// Everything from the legs: one call for the view. The numbers come from the
+// 501 legs, but playing a tournament counts whatever the start score was.
 export const getAwardsFromLegs = (legs: AwardLeg[]): Award[] => {
-  const ids = [...new Set(legs.map((leg) => leg.userId))]
-  return getAwards(getPlayerStats(ids, legs), countTournaments(legs))
+  const legs501 = legs.filter(isAwardLeg)
+  const ids = [...new Set(legs501.map((leg) => leg.userId))]
+  return getAwards(getPlayerStats(ids, legs501), countTournaments(legs))
 }
 
 export const formatAward = (award: Award) => {

@@ -2,6 +2,7 @@ import {
   AwardLeg,
   countTournaments,
   formatAward,
+  getAwardsFromLegs,
   getAwards,
 } from '@/functions/awards'
 import { PlayerStats } from '@/functions/tournamentStats'
@@ -82,4 +83,35 @@ test('tournaments are counted once per tournament', () => {
   expect(counts.get('b')).toBe(1)
   const awards = getAwards([], counts)
   expect(find(awards, 'tournaments')?.winners).toEqual(['a'])
+})
+
+test('only 501 legs count for the numbers, all legs for tournaments', () => {
+  const leg = (
+    userId: string,
+    tournamentId: string,
+    startScore?: number
+  ): AwardLeg => ({
+    userId,
+    finish: false,
+    type: 'x01',
+    typeAttributes: startScore ? [`startScore:${startScore}`] : [],
+    visits: [],
+    tournamentId,
+  })
+  const legs = [
+    // Without a start score is 501.
+    leg('a', 't1'),
+    leg('a', 't1', 501),
+    // Legs in 301 do not count for the numbers.
+    leg('b', 't1', 301),
+    leg('b', 't2', 301),
+  ]
+  const awards = getAwardsFromLegs(legs)
+  const tournaments = awards.find((a) => a.key == 'tournaments')
+  expect(tournaments?.winners).toEqual(['b'])
+  expect(tournaments?.value).toBe(2)
+  // b has no 501 legs, so b cannot have any of the others.
+  for (const award of awards.filter((a) => a.key != 'tournaments')) {
+    expect(award.winners.includes('b')).toBe(false)
+  }
 })

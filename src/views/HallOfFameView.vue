@@ -124,8 +124,9 @@
         </tbody>
       </table>
       <p style="font-size: 0.85em; opacity: 0.7">
-        From the x01 legs of all tournaments in this period, including the
-        Gruppespill. The average needs at least {{ MIN_AVERAGE_LEGS }} legs.
+        From the 501 legs of all tournaments in this period, including the
+        Gruppespill. Most tournaments counts every tournament played, whatever
+        the start score. The average needs at least {{ MIN_AVERAGE_LEGS }} legs.
         Players with the same best value share an award.
       </p>
     </template>
