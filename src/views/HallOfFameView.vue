@@ -135,6 +135,18 @@
       </p>
     </template>
   </template>
+  <button
+    v-if="table.length"
+    :disabled="exporting"
+    style="margin-top: 1em"
+    @click="onExportInstagram"
+  >
+    {{ exporting ? 'Making images...' : 'Export for Instagram' }}
+  </button>
+  <p v-if="table.length" style="font-size: 0.85em; opacity: 0.7">
+    Makes a picture of the table for {{ periodLabel(period) }}. Show the awards
+    first to get a second picture with those.
+  </p>
   <p v-if="unmatchedNames.length" style="opacity: 0.6">
     Not matched to a player in the app: {{ unmatchedNames.join(', ') }}. To
     connect a name, add it to PLAYER_ALIASES in
@@ -165,10 +177,14 @@ import {
   legsOfStages,
   MIN_AVERAGE_LEGS,
 } from '@/functions/awards'
+import { downloadImage, renderPoster } from '@/functions/posterImage'
+import { buildRecapPosters } from '@/functions/recapPoster'
 import { stringMaxLength } from '@/functions/string'
 import { TournamentGame } from '@/functions/tournament'
-import { parseStage } from '@/functions/tournamentName'
+import { parseStage, STAGE_PREFIX } from '@/functions/tournamentName'
+import Prompt from '@/components/Prompt.vue'
 import { router } from '@/router'
+import { useModalStore } from '@/stores/modal'
 import { useAuthStore } from '@/stores/auth'
 import { useLoadingStore } from '@/stores/loading'
 import { useUsersStore } from '@/stores/users'
@@ -345,6 +361,51 @@ const awards = computed(() => {
     legsOfStages(awardLegs.value, (id) => stages.get(id), stage.value)
   )
 })
+
+// A picture of the table, and of the awards if they have been loaded.
+const exporting = ref(false)
+const onExportInstagram = async () => {
+  if (exporting.value || !table.value.length) return
+  exporting.value = true
+  try {
+    const label = periodLabel(period.value)
+    const pictures = buildRecapPosters(
+      {
+        title: label,
+        subtitle: stage.value
+          ? STAGE_PREFIX[stage.value]
+          : `${STAGE_PREFIX.a} and ${STAGE_PREFIX.b}`,
+        name: displayName,
+      },
+      table.value,
+      awardsShown.value && !awardsLoading.value
+        ? awards.value.map((award) => ({
+            title: award.title,
+            winners: award.winners,
+            value: formatAward(award),
+          }))
+        : []
+    )
+    for (const [i, html] of pictures.entries()) {
+      downloadImage(
+        await renderPoster(html),
+        `Hall of fame ${label} ${i + 1} of ${pictures.length}`
+      )
+    }
+  } catch (error) {
+    console.error(error)
+    useModalStore().push(
+      Prompt,
+      {
+        text: 'Could not make the images.',
+        buttons: [{ text: 'Ok', onClick: () => useModalStore().pop() }],
+      },
+      {}
+    )
+  } finally {
+    exporting.value = false
+  }
+}
 
 // Players on the same points, wins, finals and semi-finals share a place.
 const samePlace = (i: number) => {

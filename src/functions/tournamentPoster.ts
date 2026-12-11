@@ -26,7 +26,7 @@ export const POSTER_WIDTH = 1080
 export const POSTER_HEIGHT = 1350
 
 // Same colors and font as the app.
-const COLOR = {
+export const COLOR = {
   background: '#242424',
   panel: '#1a1a1a',
   text: 'rgba(255, 255, 255, 0.87)',
@@ -36,7 +36,7 @@ const COLOR = {
   greenLight: 'rgb(108, 255, 164)',
   red: 'rgb(198, 34, 67)',
 }
-const FONT = 'Inter, system-ui, Avenir, Helvetica, Arial, sans-serif'
+export const FONT = 'Inter, system-ui, Avenir, Helvetica, Arial, sans-serif'
 
 const SIDE_PADDING = 56
 const CONTENT_WIDTH = POSTER_WIDTH - 2 * SIDE_PADDING
@@ -67,10 +67,15 @@ const shortName = (info: PosterInfo, id: string, maxChars: number) =>
   escapeHtml(stringMaxLength(info.name(id), maxChars) ?? '')
 
 // Text that is cut off with ... when it does not fit, instead of wrapping.
-const ellipsis =
+export const ellipsis =
   'min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'
 
-const frame = (info: PosterInfo, label: string, page: string, body: string) => {
+export const frame = (
+  info: PosterInfo,
+  label: string,
+  page: string,
+  body: string
+) => {
   const titleSize =
     info.title.length > 28 ? 48 : info.title.length > 18 ? 58 : 68
   return (
