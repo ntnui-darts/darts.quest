@@ -1,7 +1,19 @@
 <template>
   <h2>Rivals</h2>
+  <div v-if="!loading" class="row options">
+    <button
+      v-for="option in periodOptions"
+      :key="option.label"
+      :class="{ selected: months === option.months }"
+      @click="months = option.months"
+    >
+      {{ option.label }}
+    </button>
+  </div>
   <p v-if="loading">Loading..</p>
-  <p v-else-if="!rivals.mostPlayed">No legs against one other player yet.</p>
+  <p v-else-if="!rivals.mostPlayed">
+    No legs against one other player in this period.
+  </p>
   <template v-else>
     <div
       style="
@@ -46,6 +58,7 @@ import {
   MIN_RIVAL_GAMES,
   RivalGame,
 } from '@/functions/rivals'
+import { monthsAgo } from '@/functions/headToHead'
 import { stringMaxLength } from '@/functions/string'
 import { useUsersStore } from '@/stores/users'
 import { supabase } from '@/supabase'
@@ -58,6 +71,15 @@ const usersStore = useUsersStore()
 const games = ref<RivalGame[]>([])
 const loading = ref(true)
 
+// The same choices as for the tournaments further down.
+const periodOptions: { label: string; months: number | undefined }[] = [
+  { label: '3 months', months: 3 },
+  { label: '6 months', months: 6 },
+  { label: '1 year', months: 12 },
+  { label: 'All', months: undefined },
+]
+const months = ref<number | undefined>(undefined)
+
 const PAGE = 1000
 
 const load = async () => {
@@ -68,7 +90,7 @@ const load = async () => {
   for (let from = 0; ; from += PAGE) {
     const response = await supabase
       .from('games')
-      .select('result, players')
+      .select('result, players, createdAt')
       .contains('players', [props.userId])
       .order('createdAt')
       .range(from, from + PAGE - 1)
@@ -83,7 +105,13 @@ onMounted(load)
 watch(() => props.userId, load)
 
 const rivals = computed(() =>
-  getRivals(getRivalRecords(games.value, props.userId ?? ''))
+  getRivals(
+    getRivalRecords(
+      games.value,
+      props.userId ?? '',
+      months.value === undefined ? undefined : monthsAgo(months.value)
+    )
+  )
 )
 
 const tiles = computed(() => [

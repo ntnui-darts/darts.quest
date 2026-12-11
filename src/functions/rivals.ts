@@ -1,7 +1,11 @@
 // Who a player has beaten most, and lost to most. Pure logic. One game is one
 // leg, and only games with exactly two players count, like head to head.
 
-export type RivalGame = { result: string[]; players: string[] }
+export type RivalGame = {
+  result: string[]
+  players: string[]
+  createdAt?: string
+}
 
 export type RivalRecord = {
   id: string
@@ -16,11 +20,14 @@ export const MIN_RIVAL_GAMES = 5
 
 export const getRivalRecords = (
   games: RivalGame[],
-  userId: string
+  userId: string,
+  // Only games from this moment on. All games when left out.
+  since?: Date
 ): RivalRecord[] => {
   const records = new Map<string, RivalRecord>()
   for (const game of games) {
     if (game.players.length != 2 || !game.players.includes(userId)) continue
+    if (since && (!game.createdAt || new Date(game.createdAt) < since)) continue
     const opponent = game.players.find((id) => id != userId)
     const winner = game.result[0]
     if (!opponent || (winner != userId && winner != opponent)) continue

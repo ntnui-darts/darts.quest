@@ -89,3 +89,22 @@ test('nothing without games', () => {
     )
   ).toEqual([])
 })
+
+test('only the games from a time frame', () => {
+  const at = (iso: string, winner: string, loser: string): RivalGame => ({
+    ...game(winner, loser),
+    createdAt: iso,
+  })
+  const games = [
+    at('2026-01-10T12:00:00Z', 'me', 'ann'),
+    at('2026-11-10T12:00:00Z', 'ann', 'me'),
+    // Without a time it cannot be placed, so it is left out of a time frame.
+    game('me', 'ann'),
+  ]
+  expect(getRivalRecords(games, 'me')[0].games).toBe(3)
+  const recent = getRivalRecords(games, 'me', new Date('2026-06-01T00:00:00Z'))
+  expect([recent[0].wins, recent[0].losses]).toEqual([0, 1])
+  expect(
+    getRivalRecords(games, 'me', new Date('2026-12-01T00:00:00Z'))
+  ).toEqual([])
+})
