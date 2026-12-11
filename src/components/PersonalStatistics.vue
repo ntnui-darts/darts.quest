@@ -16,6 +16,11 @@
   <h2>Number of Games</h2>
   <Chart :datasets="numberOfGamesDataset" :show-smooth-button="false"></Chart>
 
+  <RivalsStatistics
+    :user-id="userId"
+    @open="(id) => emit('openHeadToHead', id)"
+  ></RivalsStatistics>
+
   <h2>Tournaments</h2>
   <p v-if="!tournamentHistory.length">No x01 tournaments played yet.</p>
   <template v-else>
@@ -192,6 +197,9 @@ import { computed, onMounted, ref } from 'vue'
 import { ChartDataset } from 'chart.js'
 import { Point } from './chart'
 import Chart from './LineChart.vue'
+import RivalsStatistics from './RivalsStatistics.vue'
+
+const emit = defineEmits<{ openHeadToHead: [opponentId: string] }>()
 
 const toYyyyMmDd = (date: Date) => date.toISOString().split('T')[0]
 
