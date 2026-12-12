@@ -439,7 +439,7 @@ export const HISTORIC_RESULTS: HistoricResult[] = [
     stage: 'a',
     winner: 'Vebjørn Hansen-Lind',
     finalists: ['Mikkel "Flexnes" Nes'],
-    semis: ['Erlend "Wienerbrød" Skaden', 'Magne Tenstad'],
+    semis: ['Erlend "Wienerbrød" Skaaden', 'Magne Tenstad'],
   },
   {
     date: '2025-05-19',
@@ -488,14 +488,14 @@ export const HISTORIC_RESULTS: HistoricResult[] = [
     stage: 'a',
     winner: 'Maximilian Lystad',
     finalists: ['Vebjørn Hansen-Lind'],
-    semis: ['Erlend "Wienerbrød" Skaden', 'Sigmund "The Classic"'],
+    semis: ['Erlend "Wienerbrød" Skaaden', 'Sigmund "The Classic"'],
   },
   {
     date: '2025-03-17',
     stage: 'a',
     winner: 'Vebjørn Hansen-Lind',
     finalists: ['Knut Erik Kolstad'],
-    semis: ['Erlend "Wienerbrød" Skaden', 'Magne Tenstad'],
+    semis: ['Erlend "Wienerbrød" Skaaden', 'Magne Tenstad'],
   },
   {
     date: '2025-03-10',
@@ -514,7 +514,7 @@ export const HISTORIC_RESULTS: HistoricResult[] = [
   {
     date: '2025-02-24',
     stage: 'a',
-    winner: 'Erlend "Wienerbrød" Skaden',
+    winner: 'Erlend "Wienerbrød" Skaaden',
     finalists: ['Mikkel "Flexnes" Nes'],
     semis: ['Ottar Welde', 'Patrick Holand'],
   },
@@ -535,7 +535,7 @@ export const HISTORIC_RESULTS: HistoricResult[] = [
   {
     date: '2025-02-03',
     stage: 'a',
-    winner: 'Erlend "Wienerbrød" Skaden',
+    winner: 'Erlend "Wienerbrød" Skaaden',
     finalists: ['Sigmund "The Classic"'],
     semis: ['Maximilian Lystad', 'Vebjørn Hansen-Lind'],
   },
@@ -586,7 +586,7 @@ export const HISTORIC_RESULTS: HistoricResult[] = [
     stage: 'a',
     winner: 'Maximilian Lystad',
     finalists: ['Ottar Welde'],
-    semis: ['Erlend "Wienerbrød" Skaden', 'Magne Tenstad'],
+    semis: ['Erlend "Wienerbrød" Skaaden', 'Magne Tenstad'],
   },
   {
     date: '2024-10-14',
@@ -611,7 +611,7 @@ export const HISTORIC_RESULTS: HistoricResult[] = [
     date: '2024-09-23',
     stage: 'a',
     winner: 'Ottar Welde',
-    finalists: ['Erlend "Wienerbrød" Skaden'],
+    finalists: ['Erlend "Wienerbrød" Skaaden'],
     semis: ['Ludvik "GAME SHOT"', 'Knut Erik Kolstad'],
   },
   {
