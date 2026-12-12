@@ -49,14 +49,12 @@ export const placeNumbers = (rows: RecapRow[]) =>
 const name = (info: PosterInfo, id: string, maxChars: number) =>
   escapeHtml(stringMaxLength(info.name(id), maxChars) ?? '')
 
-// Two names when they fit in a line, otherwise the first one and how many more
-// there are, so that the count is never cut off.
-const MAX_LIST_CHARS = 32
-const nameList = (info: PosterInfo, ids: string[], separator: string) => {
-  const full = ids.map((id) => stringMaxLength(info.name(id), 40) ?? '')
-  const twoFit = ids.length <= 2 && full.join(', ').length <= MAX_LIST_CHARS
-  if (twoFit) return full.map(escapeHtml).join(separator)
-  return `${escapeHtml(full[0])} +${ids.length - 1}`
+// Every name, so that nobody who shares a place is left out: "A", "A & B" or
+// "A, B & C".
+const nameList = (info: PosterInfo, ids: string[]) => {
+  const names = ids.map((id) => name(info, id, 40))
+  if (names.length <= 1) return names.join('')
+  return `${names.slice(0, -1).join(', ')} &amp; ${names.at(-1)}`
 }
 
 const points = (value: number) =>
@@ -66,10 +64,17 @@ const leaderCard = (info: PosterInfo, leaders: RecapRow[]) => {
   const first = leaders[0]
   const names = nameList(
     info,
-    leaders.map((l) => l.id),
-    ' &amp; '
+    leaders.map((l) => l.id)
   )
-  const size = leaders.length > 1 ? 44 : 56
+  // More names get a smaller font and use more lines.
+  const size =
+    leaders.length == 1
+      ? 56
+      : leaders.length == 2
+        ? 44
+        : leaders.length <= 4
+          ? 34
+          : 28
   const details = [
     `${points(first.points)} points`,
     `${first.wins} ${first.wins == 1 ? 'win' : 'wins'}`,
@@ -83,7 +88,7 @@ const leaderCard = (info: PosterInfo, leaders: RecapRow[]) => {
     `<div style="font-size:84px;line-height:1">👑</div>` +
     `<div style="min-width:0;flex:1">` +
     `<div style="font-size:${size}px;font-weight:700;color:${COLOR.greenLight};` +
-    `${ellipsis}">${names}</div>` +
+    `${leaders.length == 1 ? ellipsis : 'overflow-wrap:anywhere;'}">${names}</div>` +
     `<div style="font-size:26px;color:${COLOR.muted};margin-top:8px">` +
     `${details}</div></div></div>`
   )
@@ -141,21 +146,36 @@ const tablePage = (info: PosterInfo, rows: RecapRow[]) => {
   )
 }
 
-const awardsPage = (info: PosterInfo, awards: RecapAward[]) =>
-  awards
-    .slice(0, MAX_AWARDS)
+const awardsPage = (info: PosterInfo, awards: RecapAward[]) => {
+  const shown = awards.slice(0, MAX_AWARDS)
+  // The more names there are in all, the smaller the font, so that everyone
+  // fits on the page.
+  const total = shown.reduce((sum, award) => sum + award.winners.length, 0)
+  const size =
+    total <= 12
+      ? 34
+      : total <= 24
+        ? 28
+        : total <= 40
+          ? 24
+          : total <= 60
+            ? 20
+            : 17
+  const pad = total <= 40 ? 16 : 10
+  return shown
     .map(
       (award) =>
-        `<div style="display:flex;align-items:center;gap:20px;` +
-        `padding:18px 4px;border-top:1px solid ${COLOR.line}">` +
-        `<div style="width:300px;font-size:26px;color:${COLOR.muted}">` +
-        `${escapeHtml(award.title)}</div>` +
-        `<div style="flex:1;min-width:0;font-size:34px;font-weight:600;` +
-        `${ellipsis}">${nameList(info, award.winners, ', ')}` +
-        `</div><div style="font-size:30px;font-weight:700;` +
-        `color:${COLOR.greenLight}">${escapeHtml(award.value)}</div></div>`
+        `<div style="padding:${pad}px 4px;border-top:1px solid ${COLOR.line}">` +
+        `<div style="display:flex;justify-content:space-between;` +
+        `align-items:baseline;gap:20px"><div style="font-size:24px;` +
+        `color:${COLOR.muted}">${escapeHtml(award.title)}</div>` +
+        `<div style="font-size:30px;font-weight:700;white-space:nowrap;` +
+        `color:${COLOR.greenLight}">${escapeHtml(award.value)}</div></div>` +
+        `<div style="font-size:${size}px;font-weight:600;margin-top:4px;` +
+        `overflow-wrap:anywhere">${nameList(info, award.winners)}</div></div>`
     )
     .join('')
+}
 
 // The pictures for a semester. Nothing when there is nobody in the table.
 export const buildRecapPosters = (

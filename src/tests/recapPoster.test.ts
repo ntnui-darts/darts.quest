@@ -86,3 +86,21 @@ test('a shared first place shares the crown card', () => {
   ])
   expect(page.includes('a &amp; b')).toBe(true)
 })
+
+test('everyone who ties is named, never "and N more"', () => {
+  const names = ['Simon', 'Anna', 'Per', 'Kari', 'Ola', 'Eva']
+  const [, page] = buildRecapPosters(
+    info,
+    [row('a', 3, 1)],
+    [{ title: 'Most tournaments', winners: names, value: '9' }]
+  )
+  for (const n of names) expect(page.includes(n)).toBe(true)
+  expect(page.includes('+')).toBe(false)
+  expect(page.includes('Simon, Anna, Per, Kari, Ola &amp; Eva')).toBe(true)
+
+  const [lead] = buildRecapPosters(
+    info,
+    names.map((n) => row(n, 20, 5))
+  )
+  for (const n of names) expect(lead.includes(n)).toBe(true)
+})
